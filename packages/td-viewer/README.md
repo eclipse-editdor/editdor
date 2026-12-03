@@ -57,40 +57,39 @@ Set any of the following CSS custom properties on an ancestor or on the viewer r
 
 Tokens accept CSS colors. Operation accents color the row tint, border, and badge label. When changing a surface, check contrast with its text, icons, and focus outline.
 
-### Thing Model Catalog (TMC) integration
+### Host theme integration
 
-Replace TMC's local rules that recolor viewer internals with a token mapping on a host-owned class. For example, render `<TDViewer td={model} className="tmc-viewer" />` inside the catalog's themed layout:
+Map your app's palette to viewer tokens on a host-owned class. For example, render `<TDViewer td={model} className="app-viewer" />` inside your themed layout:
 
 ```css
-/* Example catalog palette names; use the corresponding TMC theme variables. */
-.tmc-viewer {
-  --td-viewer-surface: var(--tmc-page);
-  --td-viewer-surface-panel: var(--tmc-panel);
-  --td-viewer-surface-badge: var(--tmc-badge);
-  --td-viewer-surface-tooltip: var(--tmc-panel);
-  --td-viewer-text: var(--tmc-text);
-  --td-viewer-text-muted: var(--tmc-text-secondary);
-  --td-viewer-text-on-badge: var(--tmc-text);
-  --td-viewer-text-on-accent: var(--tmc-on-accent);
-  --td-viewer-border: var(--tmc-border);
-  --td-viewer-icon: var(--tmc-text-secondary);
-  --td-viewer-input-surface: var(--tmc-field);
-  --td-viewer-input-text: var(--tmc-text);
-  --td-viewer-input-border: var(--tmc-border);
-  --td-viewer-input-placeholder: var(--tmc-text-secondary);
-  --td-viewer-input-icon: var(--tmc-text-secondary);
-  --td-viewer-accent: var(--tmc-accent);
-  --td-viewer-accent-hover: var(--tmc-accent-hover);
-  --td-viewer-accent-read: var(--tmc-read);
-  --td-viewer-accent-write: var(--tmc-write);
-  --td-viewer-accent-invoke: var(--tmc-invoke);
-  --td-viewer-accent-subscribe: var(--tmc-subscribe);
-  --td-viewer-accent-neutral: var(--tmc-neutral);
-  --td-viewer-focus-ring: var(--tmc-focus);
+.app-viewer {
+  --td-viewer-surface: var(--app-page);
+  --td-viewer-surface-panel: var(--app-panel);
+  --td-viewer-surface-badge: var(--app-badge);
+  --td-viewer-surface-tooltip: var(--app-panel);
+  --td-viewer-text: var(--app-text);
+  --td-viewer-text-muted: var(--app-text-secondary);
+  --td-viewer-text-on-badge: var(--app-text);
+  --td-viewer-text-on-accent: var(--app-on-accent);
+  --td-viewer-border: var(--app-border);
+  --td-viewer-icon: var(--app-text-secondary);
+  --td-viewer-input-surface: var(--app-field);
+  --td-viewer-input-text: var(--app-text);
+  --td-viewer-input-border: var(--app-border);
+  --td-viewer-input-placeholder: var(--app-text-secondary);
+  --td-viewer-input-icon: var(--app-text-secondary);
+  --td-viewer-accent: var(--app-accent);
+  --td-viewer-accent-hover: var(--app-accent-hover);
+  --td-viewer-accent-read: var(--app-read);
+  --td-viewer-accent-write: var(--app-write);
+  --td-viewer-accent-invoke: var(--app-invoke);
+  --td-viewer-accent-subscribe: var(--app-subscribe);
+  --td-viewer-accent-neutral: var(--app-neutral);
+  --td-viewer-focus-ring: var(--app-focus);
 }
 ```
 
-Keep the mapping the same for light and dark. When TMC changes its palette variables through an ancestor's theme attribute or a media query, the mounted viewer updates in place, preserving search, sort, and disclosure state.
+Keep the mapping the same for light and dark. When your app changes its palette variables through an ancestor's theme attribute or a media query, the mounted viewer updates in place, preserving search, sort, and disclosure state.
 
 ## Publish to npm
 

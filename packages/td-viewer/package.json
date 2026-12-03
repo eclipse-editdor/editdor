@@ -1,6 +1,6 @@
 {
   "name": "@bobur_2/td-viewer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Read-only React viewer for Web of Things Thing Descriptions and Thing Models",
   "type": "module",
   "license": "EPL-2.0 OR W3C-20150513",
