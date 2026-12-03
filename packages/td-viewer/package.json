@@ -1,5 +1,5 @@
 {
-  "name": "@b_bur/td-viewer",
+  "name": "@bobur_2/td-viewer",
   "version": "0.1.0",
   "description": "Read-only React viewer for Web of Things Thing Descriptions and Thing Models",
   "type": "module",

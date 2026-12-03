@@ -41,7 +41,7 @@ const Link: React.FC<any> = (props) => {
         </div>
       </div>
 
-      <div className="flex-grow place-self-center overflow-hidden pl-3 text-base text-white">
+      <div className="td-viewer-accent-text flex-grow place-self-center overflow-hidden pl-3 text-base text-white">
         {props.link.href}
       </div>
 

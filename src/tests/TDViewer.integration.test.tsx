@@ -22,6 +22,18 @@ const description = {
 } satisfies TDViewerProps["td"];
 
 describe("public TDViewer", () => {
+  it("adds the host class to the viewer root without removing its style scope", () => {
+    const { container } = render(
+      <TDViewer td={description} className="catalog-viewer compact" />
+    );
+
+    expect(container.firstElementChild).toHaveClass(
+      "editdor-td-viewer",
+      "catalog-viewer",
+      "compact"
+    );
+  });
+
   it("renders forms, links, and affordances without editing or request controls", () => {
     const { container } = render(<TDViewer td={description} />);
 

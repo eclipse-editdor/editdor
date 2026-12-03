@@ -6,11 +6,16 @@ import type { ThingModel } from "wot-thing-model-types";
 
 export interface TDViewerProps {
   td: ThingDescription | ThingModel;
+  className?: string;
 }
 
-export function TDViewer({ td }: TDViewerProps) {
+export function TDViewer({ td, className }: TDViewerProps) {
   return (
-    <div className="editdor-td-viewer">
+    <div
+      className={
+        className ? `editdor-td-viewer ${className}` : "editdor-td-viewer"
+      }
+    >
       <ReadOnlyViewerContext.Provider value={true}>
         <ediTDorContext.Provider
           value={{ ...defaultContext, parsedTD: td as ThingDescription }}

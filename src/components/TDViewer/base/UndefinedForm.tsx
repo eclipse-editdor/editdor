@@ -34,7 +34,7 @@ const UndefinedForm: React.FC<IUndefinedFormProps> = ({ level, form }) => {
           Undefined
         </div>
       </div>
-      <div className="flex-grow place-self-center overflow-hidden pl-3 text-white">
+      <div className="td-viewer-accent-text flex-grow place-self-center overflow-hidden pl-3 text-white">
         {form.href}
       </div>
       {!readOnly && (

@@ -10,8 +10,9 @@
  *
  * SPDX-License-Identifier: EPL-2.0 OR W3C-20150513
  ********************************************************************************/
-import React from "react";
+import React, { useContext } from "react";
 import { Tooltip } from "react-tooltip";
+import { ReadOnlyViewerContext } from "../TDViewer/viewerMode";
 
 interface IIconProps {
   html: string;
@@ -23,6 +24,8 @@ interface IIconProps {
 }
 
 const Icon: React.FC<IIconProps> = (props) => {
+  const readOnly = useContext(ReadOnlyViewerContext);
+
   return (
     <>
       <a
@@ -35,7 +38,12 @@ const Icon: React.FC<IIconProps> = (props) => {
           size={props.size ?? "16"}
         />
       </a>
-      <Tooltip id={props.id} place="top" className="z-10" />
+      <Tooltip
+        id={props.id}
+        place="top"
+        className="z-10"
+        disableStyleInjection={readOnly ? "core" : undefined}
+      />
     </>
   );
 };

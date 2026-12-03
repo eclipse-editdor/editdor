@@ -223,8 +223,8 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
           width="24"
           height="24"
           viewBox="0 0 24 24"
-          fill="#ffffff"
-          stroke="#ffffff"
+          fill="currentColor"
+          stroke="currentColor"
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -240,8 +240,8 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
         width="24"
         height="24"
         viewBox="0 0 24 24"
-        fill="#ffffff"
-        stroke="#ffffff"
+        fill="currentColor"
+        stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -610,7 +610,7 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
 
   return (
     <>
-      <div className="flex items-end justify-start pb-4 pt-8">
+      <div className="td-viewer-interaction-header flex items-end justify-start pb-4 pt-8">
         <div
           className={`flex ${props.customBreakpoints === 2 ? "flex-col" : "flex-grow"}`}
         >
@@ -645,21 +645,25 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
             )}
           </div>
         </div>
-        <SearchBar
-          onKeyUp={(e: React.ChangeEvent<HTMLInputElement>) => updateFilter(e)}
-          placeholder={`Search ${props.interaction}`}
-          ariaLabel={`Search through all ${props.interaction}`}
-        />
-        <div className="w-2"></div>
-        <BaseButton
-          onClick={() => sortKeysInObject(interaction)}
-          aria-label={readOnly ? `Sort ${props.interaction}` : undefined}
-          variant="primary"
-          type="button"
-          className="h-9"
-        >
-          {sortedIcon()}
-        </BaseButton>
+        <div className="td-viewer-interaction-controls contents">
+          <SearchBar
+            onKeyUp={(e: React.ChangeEvent<HTMLInputElement>) =>
+              updateFilter(e)
+            }
+            placeholder={`Search ${props.interaction}`}
+            ariaLabel={`Search through all ${props.interaction}`}
+          />
+          <div className="w-2"></div>
+          <BaseButton
+            onClick={() => sortKeysInObject(interaction)}
+            aria-label={readOnly ? `Sort ${props.interaction}` : undefined}
+            variant="primary"
+            type="button"
+            className="td-viewer-accent-button h-9"
+          >
+            {sortedIcon()}
+          </BaseButton>
+        </div>
         {!readOnly && (
           <>
             <div className="w-2"></div>

@@ -15,7 +15,7 @@ import { Search } from "react-feather";
 
 const SearchBar: React.FC<any> = (props) => {
   return (
-    <div className="relative text-gray-600">
+    <div className="td-viewer-search relative text-gray-600">
       <input
         type="search"
         autoComplete="on"
@@ -25,9 +25,8 @@ const SearchBar: React.FC<any> = (props) => {
         aria-label={props.ariaLabel}
       />
       <div
-        disabled
-        type="submit"
-        className="absolute right-0 top-0 mr-4 mt-1 cursor-default"
+        aria-hidden="true"
+        className="pointer-events-none absolute right-0 top-0 mr-4 mt-1"
       >
         <Search color="#2c2c2e"></Search>
       </div>
