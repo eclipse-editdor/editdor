@@ -233,9 +233,9 @@ const App = () => {
       <AppHeader
         jsonIndentation={jsonIndentation}
         onJsonIndentationChange={setJsonIndentation}
-      ></AppHeader>
+      />
 
-      <div className="">
+      <div>
         <Container className="height-adjust flex flex-col md:flex-row">
           <Section minSize={550} className="w-full min-w-16 md:w-7/12">
             <div ref={tdViewerRef} className="h-full w-full">

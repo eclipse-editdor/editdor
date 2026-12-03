@@ -12,7 +12,7 @@
  ********************************************************************************/
 import React from "react";
 //  Default
-const defaultContext: IEdiTDorContext = {
+export const defaultContext: IEdiTDorContext = {
   offlineTD: "",
   isValidJSON: true,
   parsedTD: {},

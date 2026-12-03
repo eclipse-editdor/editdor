@@ -28,11 +28,12 @@ import ValidationView from "./components/ValidationView";
 import LinkSection from "./components/LinkSection";
 import { useDropzone } from "react-dropzone";
 import BaseButton from "./base/BaseButton";
+import { ReadOnlyViewerContext } from "./viewerMode";
 
 import type { ThingDescription } from "wot-thing-description-types";
 interface ITDViewerProps {
-  onUndo: () => void;
-  onRedo: () => void;
+  onUndo?: () => void;
+  onRedo?: () => void;
   customBreakpoints: number;
 }
 
@@ -46,6 +47,7 @@ const TDViewer: React.FC<ITDViewerProps> = ({
   customBreakpoints,
 }) => {
   const context = useContext(ediTDorContext);
+  const readOnly = useContext(ReadOnlyViewerContext);
   const td: ThingDescription = context.parsedTD;
   const alreadyRenderedKeys = [
     "id",
@@ -98,12 +100,13 @@ const TDViewer: React.FC<ITDViewerProps> = ({
       "application/json": [".json"],
       "application/ld+json": [".jsonld"],
     },
+    disabled: readOnly,
     noClick: true,
     maxFiles: 1,
     maxSize: 10 * 1024 * 1024, // 10MB
   });
 
-  if (!context.offlineTD) {
+  if (!readOnly && !context.offlineTD) {
     return (
       <div
         {...getRootProps()}
@@ -135,7 +138,14 @@ const TDViewer: React.FC<ITDViewerProps> = ({
   if (td.forms) {
     const formsSeparated = separateForms(td.forms);
     forms = formsSeparated.map((key, index) => {
-      return <Form form={key} propName={index} key={index} />;
+      return (
+        <Form
+          form={key}
+          propName={String(index)}
+          interactionType="thing"
+          key={index}
+        />
+      );
     });
   }
 
@@ -147,7 +157,9 @@ const TDViewer: React.FC<ITDViewerProps> = ({
 
   return (
     <div className="h-full w-full overflow-auto bg-gray-500 p-6">
-      <ValidationView onUndo={onUndo} onRedo={onRedo} />
+      {!readOnly && onUndo && onRedo && (
+        <ValidationView onUndo={onUndo} onRedo={onRedo} />
+      )}
       {td !== undefined && Object.keys(td).length > 0 && (
         <div>
           <div className="text-3xl text-white">
@@ -173,14 +185,22 @@ const TDViewer: React.FC<ITDViewerProps> = ({
               <h2 className="flex-grow p-1 text-2xl text-white">Forms</h2>
             </InfoIconWrapper>
           </div>
-          <BaseButton
-            onClick={handleOpenAddFormDialog}
-            variant="primary"
-            type="button"
-          >
-            Add Top Level Form
-          </BaseButton>
-          <AddFormDialog type="thing" interaction={td} ref={addFormDialog} />
+          {!readOnly && (
+            <>
+              <BaseButton
+                onClick={handleOpenAddFormDialog}
+                variant="primary"
+                type="button"
+              >
+                Add Top Level Form
+              </BaseButton>
+              <AddFormDialog
+                type="thing"
+                interaction={td}
+                ref={addFormDialog}
+              />
+            </>
+          )}
         </summary>
         {forms && (
           <div className="pt-4">

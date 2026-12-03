@@ -14,9 +14,11 @@ import React, { useContext } from "react";
 import ediTDorContext from "../../../context/ediTDorContext";
 import { Trash2, Info } from "react-feather";
 import { changeBetweenTd } from "../../../utils/tdOperations";
+import { ReadOnlyViewerContext } from "../viewerMode";
 
 const Link: React.FC<any> = (props) => {
   const context = useContext(ediTDorContext);
+  const readOnly = useContext(ReadOnlyViewerContext);
   const deleteLink = (e: any) => {
     let currentLinkedTd = context.linkedTd;
     //update the linkedTd after removing the current linked Td
@@ -43,7 +45,8 @@ const Link: React.FC<any> = (props) => {
         {props.link.href}
       </div>
 
-      {context.linkedTd &&
+      {!readOnly &&
+        context.linkedTd &&
         context.linkedTd[props.link.href] &&
         (Object.keys(context.linkedTd[props.link.href]).length ||
           context.linkedTd[props.link.href]["kind"] === "file") && (
@@ -55,12 +58,14 @@ const Link: React.FC<any> = (props) => {
           </button>
         )}
 
-      <button
-        className="bg-formBlue flex w-10 items-center justify-center"
-        onClick={() => deleteLink(props)}
-      >
-        <Trash2 size={16} color="black" />
-      </button>
+      {!readOnly && (
+        <button
+          className="bg-formBlue flex w-10 items-center justify-center"
+          onClick={() => deleteLink(props)}
+        >
+          <Trash2 size={16} color="black" />
+        </button>
+      )}
     </div>
   );
 };

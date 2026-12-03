@@ -11,6 +11,7 @@
  * SPDX-License-Identifier: EPL-2.0 OR W3C-20150513
  ********************************************************************************/
 import React, { useContext, useRef } from "react";
+import { ReadOnlyViewerContext } from "../viewerMode";
 import ediTDorContext from "../../../context/ediTDorContext";
 import {
   buildAttributeListObject,
@@ -33,6 +34,7 @@ interface IEvent {
 }
 const Event: React.FC<IEvent> = ({ event, eventName, copiedToken, onCopy }) => {
   const context = useContext(ediTDorContext);
+  const readOnly = useContext(ReadOnlyViewerContext);
   const addFormDialog = useRef<{ openModal: () => void; close: () => void }>(
     null
   );
@@ -91,13 +93,19 @@ const Event: React.FC<IEvent> = ({ event, eventName, copiedToken, onCopy }) => {
         <InfoIconWrapper tooltip={getFormsTooltipContent()} id="events">
           <h4 className="text-lg font-bold text-white">Forms</h4>
         </InfoIconWrapper>
-        <AddFormElement onClick={() => addFormDialog.current?.openModal()} />
-        <AddFormDialog
-          type="event"
-          interaction={event}
-          interactionName={eventName}
-          ref={addFormDialog}
-        />
+        {!readOnly && (
+          <>
+            <AddFormElement
+              onClick={() => addFormDialog.current?.openModal()}
+            />
+            <AddFormDialog
+              type="event"
+              interaction={event}
+              interactionName={eventName}
+              ref={addFormDialog}
+            />
+          </>
+        )}
         {forms.map((form, i) => (
           <Form
             key={`${i}-${form.href}`}

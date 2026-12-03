@@ -16,6 +16,7 @@ import ediTDorContext from "../../../context/ediTDorContext";
 import { formConfigurations } from "../../../services/form";
 import type { ServientCallback, IFormProps, OpKeys } from "../../../types/form";
 import { getLocalStorage } from "../../../services/localStorage";
+import { ReadOnlyViewerContext } from "../viewerMode";
 
 interface IFormDetailsProps {
   operationType: OpKeys;
@@ -31,12 +32,15 @@ const FormDetails: React.FC<IFormDetailsProps> = ({
   usesNorthboundConnection,
 }) => {
   const context = useContext(ediTDorContext);
+  const readOnly = useContext(ReadOnlyViewerContext);
   const [writeContent, setWriteContent] = useState<string>("");
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [val, setVal] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   const fc = formConfigurations[operationType];
+  const canInteract = !readOnly && interactionFunction;
+  const showWriteInput = !readOnly && form.op === "writeproperty";
 
   if (!fc) {
     return <></>;
@@ -104,12 +108,12 @@ const FormDetails: React.FC<IFormDetailsProps> = ({
   return (
     <>
       <div
-        className={`flex min-h-12 w-full items-stretch bg-opacity-75 bg-form${fc.color} mt-2 ${isLoading || val !== null || err != null || form.op === "writeproperty" ? "rounded-t-md" : "rounded-md"} border-2 pl-4 border-form${fc.color}`}
+        className={`flex min-h-12 w-full items-stretch bg-opacity-75 bg-form${fc.color} mt-2 ${isLoading || val !== null || err != null || showWriteInput ? "rounded-t-md" : "rounded-md"} border-2 pl-4 border-form${fc.color}`}
       >
-        {interactionFunction && (
+        {canInteract && (
           <button onClick={handleCallInteractionFunction}>{label}</button>
         )}
-        {!interactionFunction && <div className="flex">{label}</div>}
+        {!canInteract && <div className="flex">{label}</div>}
 
         <div className="flex-grow place-self-center overflow-hidden pl-3 text-base text-white">
           {form.href}
@@ -126,17 +130,24 @@ const FormDetails: React.FC<IFormDetailsProps> = ({
             <ChevronUp size={16} color="white" />
           </button>
         )}
-        <button
-          className={`flex min-w-10 items-center justify-center bg-form${fc.color}`}
-          onClick={() =>
-            context.removeForm(fc.level, form.propName, form, form.actualIndex)
-          }
-        >
-          <Trash2 size={16} color="white" />
-        </button>
+        {!readOnly && (
+          <button
+            className={`flex min-w-10 items-center justify-center bg-form${fc.color}`}
+            onClick={() =>
+              context.removeForm(
+                fc.level,
+                form.propName,
+                form,
+                form.actualIndex
+              )
+            }
+          >
+            <Trash2 size={16} color="white" />
+          </button>
+        )}
       </div>
 
-      {form.op === "writeproperty" && (
+      {showWriteInput && (
         <form onSubmit={handleFormSubmit}>
           <input
             type="text"

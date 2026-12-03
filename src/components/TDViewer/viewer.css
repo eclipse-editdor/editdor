@@ -1,0 +1,26 @@
+@tailwind utilities;
+
+.editdor-td-viewer {
+  height: 100%;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+.editdor-td-viewer :where(*, *::before, *::after) {
+  box-sizing: border-box;
+  border: 0 solid currentColor;
+}
+
+.editdor-td-viewer :where(h2, h3, h4, p) {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.editdor-td-viewer :where(button, input) {
+  margin: 0;
+  padding: 0;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+}

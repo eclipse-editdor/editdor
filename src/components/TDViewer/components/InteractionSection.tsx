@@ -40,6 +40,7 @@ import { AlertTriangle } from "react-feather";
 import { getErrorSummary } from "../../../utils/arrays";
 import { copyAffordance } from "../../../utils/copyAffordance";
 import type { IInteractionAffordance } from "../../../types/form";
+import { ReadOnlyViewerContext } from "../viewerMode";
 
 const SORT_ASC = "asc";
 const SORT_DESC = "desc";
@@ -66,9 +67,12 @@ interface ICopiedAffordanceTarget {
  */
 const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
   const context = useContext(ediTDorContext);
-  const td: ThingDescription = context.isValidJSON
-    ? JSON.parse(context.offlineTD)
-    : {};
+  const readOnly = useContext(ReadOnlyViewerContext);
+  const td: ThingDescription = readOnly
+    ? context.parsedTD
+    : context.isValidJSON
+      ? JSON.parse(context.offlineTD)
+      : {};
   const northboundConnection = useMemo(() => {
     return {
       message: context.northboundConnection?.message ?? "",
@@ -154,7 +158,16 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
     const source: any = (td as any)[interaction];
     if (!source) return {};
     const filtered: Record<string, any> = {};
-    Object.keys(source)
+    const keys = Object.keys(source);
+    if (readOnly) {
+      keys.sort((first, second) => {
+        const order = (source[first].title ?? first).localeCompare(
+          source[second].title ?? second
+        );
+        return sortOrder === SORT_ASC ? order : -order;
+      });
+    }
+    keys
       .filter((k) => k.toLowerCase().includes(filter.toLowerCase()))
       .forEach((k) => {
         filtered[k] = source[k];
@@ -163,6 +176,10 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
   };
 
   const sortKeysInObject = (kind: InteractionKey) => {
+    if (readOnly) {
+      setSortOrder(sortOrder === SORT_ASC ? SORT_DESC : SORT_ASC);
+      return;
+    }
     const source: any = (td as any)[kind];
     if (!source) return;
     const ordered: Record<string, any> = {};
@@ -606,7 +623,7 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
             </h2>
           </InfoIconWrapper>
           <div>
-            {interaction === "properties" && (
+            {!readOnly && interaction === "properties" && (
               <BaseButton
                 onClick={() => setModeView("list")}
                 variant="primary"
@@ -616,7 +633,7 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
                 List
               </BaseButton>
             )}
-            {interaction === "properties" && (
+            {!readOnly && interaction === "properties" && (
               <BaseButton
                 onClick={() => setModeView("table")}
                 variant="primary"
@@ -636,21 +653,27 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
         <div className="w-2"></div>
         <BaseButton
           onClick={() => sortKeysInObject(interaction)}
+          aria-label={readOnly ? `Sort ${props.interaction}` : undefined}
           variant="primary"
           type="button"
           className="h-9"
         >
           {sortedIcon()}
         </BaseButton>
-        <div className="w-2"></div>
-        <BaseButton
-          onClick={handleOpenCreatePropertyDialog}
-          variant="primary"
-          type="button"
-          className="h-9"
-        >
-          Add
-        </BaseButton>
+        {!readOnly && (
+          <>
+            <div className="w-2"></div>
+            <BaseButton
+              onClick={handleOpenCreatePropertyDialog}
+              variant="primary"
+              type="button"
+              className="h-9"
+            >
+              Add
+            </BaseButton>
+            {addInteractionDialog}
+          </>
+        )}
         {interaction === "properties" && modeView === "table" && (
           <>
             <div className="w-2"></div>
@@ -665,10 +688,9 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
             </BaseButton>
           </>
         )}
-        {addInteractionDialog}
       </div>
 
-      {interaction === "properties" && hasModbusProperties(td) && (
+      {!readOnly && interaction === "properties" && hasModbusProperties(td) && (
         <EditProperties
           isBaseModbus={hasModbusProperties(td)}
           customBreakpoints={props.customBreakpoints ?? 0}
@@ -708,11 +730,13 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
           />
         </DialogTemplate>
       )}
-      <ErrorDialog
-        isOpen={errorDisplay.state}
-        onClose={() => setErrorDisplay({ state: false, message: "" })}
-        errorMessage={errorDisplay.message}
-      />
+      {!readOnly && (
+        <ErrorDialog
+          isOpen={errorDisplay.state}
+          onClose={() => setErrorDisplay({ state: false, message: "" })}
+          errorMessage={errorDisplay.message}
+        />
+      )}
     </>
   );
 };
