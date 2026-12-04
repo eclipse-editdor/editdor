@@ -1,0 +1,38 @@
+{
+  "name": "@bobur_2/td-viewer",
+  "version": "0.1.1",
+  "description": "Read-only React viewer for Web of Things Thing Descriptions and Thing Models",
+  "type": "module",
+  "license": "EPL-2.0 OR W3C-20150513",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eclipse-editdor/editdor.git",
+    "directory": "packages/td-viewer"
+  },
+  "main": "./dist/viewer.js",
+  "types": "./dist/types/viewer.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/viewer.d.ts",
+      "import": "./dist/viewer.js"
+    },
+    "./style.css": "./dist/style.css"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/style.css",
+    "dist/LICENSE.md",
+    "dist/types/viewer.d.ts"
+  ],
+  "dependencies": {
+    "wot-thing-description-types": "1.1.0-12-March-2025",
+    "wot-thing-model-types": "1.1.0-12-March-2025"
+  },
+  "peerDependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

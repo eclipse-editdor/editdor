@@ -11,6 +11,7 @@
  * SPDX-License-Identifier: EPL-2.0 OR W3C-20150513
  ********************************************************************************/
 import React, { useContext, useRef } from "react";
+import { ReadOnlyViewerContext } from "../viewerMode";
 import ediTDorContext from "../../../context/ediTDorContext";
 import {
   buildAttributeListObject,
@@ -39,6 +40,7 @@ const Action: React.FC<IAction> = ({
   onCopy,
 }) => {
   const context = useContext(ediTDorContext);
+  const readOnly = useContext(ReadOnlyViewerContext);
   const addFormDialog = useRef<{ openModal: () => void; close: () => void }>(
     null
   );
@@ -102,14 +104,20 @@ const Action: React.FC<IAction> = ({
           <h4 className="text-lg font-bold text-white">Forms</h4>
         </InfoIconWrapper>
 
-        <AddFormElement onClick={() => addFormDialog.current?.openModal()} />
+        {!readOnly && (
+          <>
+            <AddFormElement
+              onClick={() => addFormDialog.current?.openModal()}
+            />
 
-        <AddFormDialog
-          type="action"
-          interaction={action}
-          interactionName={actionName}
-          ref={addFormDialog}
-        />
+            <AddFormDialog
+              type="action"
+              interaction={action}
+              interactionName={actionName}
+              ref={addFormDialog}
+            />
+          </>
+        )}
 
         {forms.map((form, i) => (
           <Form

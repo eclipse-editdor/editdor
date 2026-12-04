@@ -31,6 +31,7 @@ const BaseButton: React.FC<BaseButtonProps> = ({
   onClick,
   id,
   disabled,
+  ...buttonProps
 }) => {
   const baseStyles = "cursor-pointer rounded-md p-2 text-sm font-bold";
   const variantStyles = {
@@ -41,6 +42,7 @@ const BaseButton: React.FC<BaseButtonProps> = ({
 
   return (
     <button
+      {...buttonProps}
       id={id}
       className={`${baseStyles} ${variantStyles[variant]} ${className}`}
       onClick={onClick}

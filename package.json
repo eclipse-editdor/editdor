@@ -13,6 +13,7 @@
   "scripts": {
     "dev": "cross-env REACT_APP_TARGET_URL=http://localhost:8080 vite",
     "build": "vite build",
+    "build:viewer": "vite build --config vite.viewer.config.ts && tsc -p tsconfig.viewer.json",
     "type-check": "tsc --noEmit",
     "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",

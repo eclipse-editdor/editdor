@@ -20,9 +20,11 @@ import InfoIconWrapper from "../../base/InfoIconWrapper";
 import { getLinksTooltipContent } from "../../../utils/TooltipMapper";
 import Link from "./Link";
 import BaseButton from "../base/BaseButton";
+import { ReadOnlyViewerContext } from "../viewerMode";
 
 const LinkSection: React.FC<any> = (props) => {
   const context = useContext(ediTDorContext);
+  const readOnly = useContext(ReadOnlyViewerContext);
 
   const addLinkDialog = useRef();
   const handleOpenAddLinkDialog = () => {
@@ -35,6 +37,7 @@ const LinkSection: React.FC<any> = (props) => {
   const [isLinksOpen, setIsLinksOpen] = useState(false);
 
   useEffect(() => {
+    if (readOnly) return;
     if (document.getElementsByTagName("details")[1]) {
       document.getElementsByTagName("details")[1].addEventListener(
         "toggle",
@@ -215,6 +218,7 @@ const LinkSection: React.FC<any> = (props) => {
     setGraphHeight(posy + 30);
   }, [
     graphHeight,
+    readOnly,
     representationFormat,
     context,
     context.linkedTd,
@@ -270,14 +274,18 @@ const LinkSection: React.FC<any> = (props) => {
             </BaseButton>
           )}
         </div>
-        <BaseButton
-          onClick={handleOpenAddLinkDialog}
-          variant="primary"
-          type="button"
-        >
-          Add Top Level Link
-        </BaseButton>
-        <AddLinkTdDialog type="link" interaction={td} ref={addLinkDialog} />
+        {!readOnly && (
+          <>
+            <BaseButton
+              onClick={handleOpenAddLinkDialog}
+              variant="primary"
+              type="button"
+            >
+              Add Top Level Link
+            </BaseButton>
+            <AddLinkTdDialog type="link" interaction={td} ref={addLinkDialog} />
+          </>
+        )}
       </summary>
       {links && representationFormat === "graph" && (
         <div className="pt-4">

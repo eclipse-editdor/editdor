@@ -10,7 +10,6 @@
  *
  * SPDX-License-Identifier: EPL-2.0 OR W3C-20150513
  ********************************************************************************/
-import { Core, Http } from "@node-wot/browser-bundle";
 import type {
   ConsumedThing,
   ThingDescription,
@@ -20,10 +19,21 @@ import { stripDoubleQuotes } from "../utils/strings.js";
 import JSONPointer from "jsonpointer";
 import { DataSchemaType } from "wot-thing-description-types";
 
-const servient = new Core.Servient();
-servient.addClientFactory(new Http.HttpClientFactory());
-servient.addClientFactory(new Http.HttpsClientFactory());
-console.log("init servient");
+let servient:
+  | Promise<
+      InstanceType<typeof import("@node-wot/browser-bundle").Core.Servient>
+    >
+  | undefined;
+
+function getServient() {
+  servient ??= import("@node-wot/browser-bundle").then(({ Core, Http }) => {
+    const client = new Core.Servient();
+    client.addClientFactory(new Http.HttpClientFactory());
+    client.addClientFactory(new Http.HttpsClientFactory());
+    return client;
+  });
+  return servient;
+}
 
 const formConfigurations: Record<string, IFormConfigurations> = {
   readproperty: {
@@ -182,7 +192,7 @@ async function readPropertyWithServient(
   valuePath: string
 ): Promise<{ result: string; err: Error | null }> {
   try {
-    const thingFactory = await servient.start();
+    const thingFactory = await (await getServient()).start();
     const thing: ConsumedThing = await thingFactory.consume(td);
 
     const res = await thing.readProperty(propertyName, options);
@@ -252,7 +262,7 @@ async function writePropertyWithServient(
 
     const contentConverted = parseContent(propertyType, content);
 
-    const thingFactory = await servient.start();
+    const thingFactory = await (await getServient()).start();
     const thing: ConsumedThing = await thingFactory.consume(td);
 
     // no return value - only exception on error

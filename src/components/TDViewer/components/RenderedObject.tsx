@@ -42,7 +42,12 @@ const RenderedObject: React.FC<any> = (map) => {
       {Object.entries(map).map(([k, v], i) => {
         if (isObject(v)) {
           let indicator = (
-            <button className="flex align-top" onClick={() => handleClick(i)}>
+            <button
+              type="button"
+              className="flex align-top"
+              aria-expanded={showChildren[i] === true}
+              onClick={() => handleClick(i)}
+            >
               <div className="flex rounded-md bg-gray-600 px-2 py-1 align-middle font-bold text-white">
                 <h4>{k}</h4>
                 {showChildren[i] === true ? (
@@ -79,7 +84,8 @@ const RenderedObject: React.FC<any> = (map) => {
         const value = getDirectedValue(
           map,
           k,
-          context.linkedTd[Object.keys(context.linkedTd)[0]]["@context"]
+          context.linkedTd?.[Object.keys(context.linkedTd)[0]]?.["@context"] ??
+            context.parsedTD["@context"]
         );
         return (
           <div className="mb-1 flex" key={i}>
