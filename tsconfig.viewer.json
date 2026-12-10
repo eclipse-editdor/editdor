@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noCheck": true,
+    "emitDeclarationOnly": true,
+    "declarationMap": false,
+    "outDir": "./packages/td-viewer/dist/types"
+  },
+  "include": ["src/viewer.tsx", "src/types", "env.d.ts"]
+}

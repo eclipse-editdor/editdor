@@ -14,6 +14,7 @@ import React, { useContext } from "react";
 import { Trash2 } from "react-feather";
 import ediTDorContext from "../../../context/ediTDorContext";
 import type { IFormProps } from "../../../types/form";
+import { ReadOnlyViewerContext } from "../viewerMode";
 
 interface IUndefinedFormProps {
   level: string;
@@ -22,6 +23,7 @@ interface IUndefinedFormProps {
 
 const UndefinedForm: React.FC<IUndefinedFormProps> = ({ level, form }) => {
   const context = useContext(ediTDorContext);
+  const readOnly = useContext(ReadOnlyViewerContext);
 
   return (
     <div className="flex min-h-10 w-full items-stretch rounded-md border-2 border-gray-300 bg-gray-300 bg-opacity-75 pl-4">
@@ -32,17 +34,19 @@ const UndefinedForm: React.FC<IUndefinedFormProps> = ({ level, form }) => {
           Undefined
         </div>
       </div>
-      <div className="flex-grow place-self-center overflow-hidden pl-3 text-white">
+      <div className="td-viewer-accent-text flex-grow place-self-center overflow-hidden pl-3 text-white">
         {form.href}
       </div>
-      <button
-        className="flex w-10 items-center justify-center bg-gray-300"
-        onClick={() =>
-          context.removeForm(level, form.propName, form, form.actualIndex)
-        }
-      >
-        <Trash2 size={16} color="black" />
-      </button>
+      {!readOnly && (
+        <button
+          className="flex w-10 items-center justify-center bg-gray-300"
+          onClick={() =>
+            context.removeForm(level, form.propName, form, form.actualIndex)
+          }
+        >
+          <Trash2 size={16} color="black" />
+        </button>
+      )}
     </div>
   );
 };

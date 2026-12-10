@@ -12,6 +12,7 @@
  ********************************************************************************/
 import React from "react";
 import { Copy, Trash2 } from "react-feather";
+import { ReadOnlyViewerContext } from "../viewerMode";
 
 interface IProps {
   onCopy: (e: React.MouseEvent) => void;
@@ -26,6 +27,8 @@ const AffordanceButtons: React.FC<IProps> = ({
   copyTitle,
   deleteTitle,
 }) => {
+  if (React.useContext(ReadOnlyViewerContext)) return null;
+
   return (
     <div className="flex self-stretch">
       <button

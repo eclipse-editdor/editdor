@@ -10,7 +10,7 @@
  *
  * SPDX-License-Identifier: EPL-2.0 OR W3C-20150513
  ********************************************************************************/
-import React from "react";
+import React, { useId } from "react";
 import Icon from "./Icon";
 import { Info } from "react-feather";
 
@@ -26,11 +26,13 @@ import { Info } from "react-feather";
 interface IInfoIconWrapperProps {
   tooltip: { html: string; href: string };
   children?: React.ReactNode;
-  id: string;
+  id?: string;
   className?: string;
 }
 
 const InfoIconWrapper: React.FC<IInfoIconWrapperProps> = (props) => {
+  const instanceId = useId();
+  const tooltipId = `${props.id ?? "info"}-${instanceId.replace(/:/g, "")}`;
   const isHrefEmpty = !props.tooltip.href || props.tooltip.href.trim() === "";
   const containerClass =
     !props.className || props.className.trim() === ""
@@ -56,7 +58,7 @@ const InfoIconWrapper: React.FC<IInfoIconWrapperProps> = (props) => {
       >
         <Icon
           html={props.tooltip.html || "No tooltip content available"}
-          id={props.id}
+          id={tooltipId}
           IconComponent={Info}
         />
       </div>
