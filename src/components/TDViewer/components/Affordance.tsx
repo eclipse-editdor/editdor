@@ -68,7 +68,7 @@ const Highlight: React.FC<{ text: string; query?: string }> = ({
   return (
     <>
       {text.slice(0, start)}
-      <mark className="bg-tdv-accent-soft rounded-sm text-inherit">
+      <mark className="rounded-sm bg-tdv-accent-soft text-inherit">
         {text.slice(start, end)}
       </mark>
       {text.slice(end)}
@@ -124,7 +124,7 @@ const Affordance: React.FC<IAffordanceProps> = ({
       onToggle={(e) => setIsExpanded(e.currentTarget.open)}
     >
       <summary
-        className={`hover-fine:bg-tdv-hover flex cursor-pointer items-start gap-3 px-4 py-3 ${summaryReset} ${focusRing}`}
+        className={`flex cursor-pointer items-start gap-3 px-4 py-3 hover-fine:bg-tdv-hover ${summaryReset} ${focusRing}`}
       >
         <ChevronRight
           size={16}
@@ -133,17 +133,17 @@ const Affordance: React.FC<IAffordanceProps> = ({
         />
         <div className="min-w-[60%] flex-1">
           <div className="flex items-baseline gap-2">
-            <h3 className="text-tdv-text min-w-0 truncate text-sm font-medium">
+            <h3 className="min-w-0 truncate text-sm font-medium text-tdv-text">
               <Highlight text={affordance.title ?? name} query={query} />
             </h3>
             {affordance.title && affordance.title !== name && (
-              <code className="text-tdv-muted truncate font-mono text-xs">
+              <code className="truncate font-mono text-xs text-tdv-muted">
                 <Highlight text={name} query={query} />
               </code>
             )}
           </div>
           {affordance.description && (
-            <p className="text-tdv-muted truncate pt-0.5 text-[0.8125rem] group-open/row:whitespace-normal">
+            <p className="truncate pt-0.5 text-[0.8125rem] text-tdv-muted group-open/row:whitespace-normal">
               {affordance.description}
             </p>
           )}
@@ -189,7 +189,7 @@ const Affordance: React.FC<IAffordanceProps> = ({
         {(!readOnly || forms.length > 0) && (
           <div className="pb-1.5 pt-3 [&>div]:items-center">
             <InfoIconWrapper tooltip={getFormsTooltipContent()} id={section}>
-              <h4 className="text-tdv-muted text-xs font-medium uppercase tracking-wider">
+              <h4 className="text-xs font-medium uppercase tracking-wider text-tdv-muted">
                 Forms
               </h4>
             </InfoIconWrapper>

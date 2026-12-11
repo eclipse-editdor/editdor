@@ -34,62 +34,62 @@ interface IGlobalStateProps {
 }
 
 const initialDocument: EditorState = {
-    offlineTD: "",
-    isModified: false,
-    isValidJSON: false,
-    parsedTD: {},
-    name: "",
-    validationMessage: {
-      report: {
-        json: null,
-        schema: null,
-        defaults: null,
-        jsonld: null,
-        additional: null,
-      },
-      details: {
-        enumConst: null,
-        propItems: null,
-        security: null,
-        propUniqueness: null,
-        multiLangConsistency: null,
-        linksRelTypeCount: null,
-        readWriteOnly: null,
-        uriVariableSecurity: null,
-      },
-      detailComments: {
-        enumConst: null,
-        propItems: null,
-        security: null,
-        propUniqueness: null,
-        multiLangConsistency: null,
-        linksRelTypeCount: null,
-        readWriteOnly: null,
-        uriVariableSecurity: null,
-      },
-      validationErrors: {
-        json: "",
-        schema: "",
-      },
-      customMessage: "",
+  offlineTD: "",
+  isModified: false,
+  isValidJSON: false,
+  parsedTD: {},
+  name: "",
+  validationMessage: {
+    report: {
+      json: null,
+      schema: null,
+      defaults: null,
+      jsonld: null,
+      additional: null,
     },
-    fileHandle: null,
-    linkedTd: undefined,
-    northboundConnection: {
-      message: "",
-      northboundTd: {},
+    details: {
+      enumConst: null,
+      propItems: null,
+      security: null,
+      propUniqueness: null,
+      multiLangConsistency: null,
+      linksRelTypeCount: null,
+      readWriteOnly: null,
+      uriVariableSecurity: null,
     },
-    contributeCatalog: {
-      model: "",
-      author: "",
-      manufacturer: "",
-      license: "",
-      copyrightYear: "",
-      holder: "",
-      tmCatalogEndpoint: "",
-      nameRepository: "",
-      dynamicValues: {},
+    detailComments: {
+      enumConst: null,
+      propItems: null,
+      security: null,
+      propUniqueness: null,
+      multiLangConsistency: null,
+      linksRelTypeCount: null,
+      readWriteOnly: null,
+      uriVariableSecurity: null,
     },
+    validationErrors: {
+      json: "",
+      schema: "",
+    },
+    customMessage: "",
+  },
+  fileHandle: null,
+  linkedTd: undefined,
+  northboundConnection: {
+    message: "",
+    northboundTd: {},
+  },
+  contributeCatalog: {
+    model: "",
+    author: "",
+    manufacturer: "",
+    license: "",
+    copyrightYear: "",
+    holder: "",
+    tmCatalogEndpoint: "",
+    nameRepository: "",
+    dynamicValues: {},
+  },
 };
 
 interface WorkspaceDocument {
@@ -120,7 +120,10 @@ const pendingValidation = (text: string): IValidationMessage =>
     ? { ...defaultContext.validationMessage, pending: true }
     : defaultContext.validationMessage;
 
-const workspaceReducer = (state: WorkspaceState, action: WorkspaceAction): WorkspaceState => {
+const workspaceReducer = (
+  state: WorkspaceState,
+  action: WorkspaceAction
+): WorkspaceState => {
   switch (action.type) {
     case "open": {
       if (!action.files.length) return state;
@@ -144,7 +147,9 @@ const workspaceReducer = (state: WorkspaceState, action: WorkspaceAction): Works
       });
       return {
         documents: [
-          ...state.documents.filter(({ label, state }) => label || state.offlineTD || state.isModified),
+          ...state.documents.filter(
+            ({ label, state }) => label || state.offlineTD || state.isModified
+          ),
           ...opened,
         ],
         activeId: state.nextId,
@@ -169,31 +174,45 @@ const workspaceReducer = (state: WorkspaceState, action: WorkspaceAction): Works
       return {
         ...state,
         documents,
-        activeId: state.activeId === action.id
-          ? documents[Math.min(index, documents.length - 1)].id
-          : state.activeId,
+        activeId:
+          state.activeId === action.id
+            ? documents[Math.min(index, documents.length - 1)].id
+            : state.activeId,
       };
     }
     case "edit": {
       const document = state.documents.find(({ id }) => id === action.id);
       if (!document) return state;
       const updated = editdorReducer(document.state, action.action);
-      const nextDocument = updated.offlineTD !== document.state.offlineTD
-        ? { ...updated, isModified: true, validationMessage: pendingValidation(updated.offlineTD) }
-        : updated;
-      return updated === document.state ? state : {
-        ...state,
-        documents: state.documents.map((entry) => entry === document ? { ...entry, state: nextDocument } : entry),
-      };
+      const nextDocument =
+        updated.offlineTD !== document.state.offlineTD
+          ? {
+              ...updated,
+              isModified: true,
+              validationMessage: pendingValidation(updated.offlineTD),
+            }
+          : updated;
+      return updated === document.state
+        ? state
+        : {
+            ...state,
+            documents: state.documents.map((entry) =>
+              entry === document ? { ...entry, state: nextDocument } : entry
+            ),
+          };
     }
   }
 };
 
 const GlobalState: React.FC<IGlobalStateProps> = ({ children }) => {
-  const [workspace, dispatchWorkspace] = useReducer(workspaceReducer, initialWorkspace);
+  const [workspace, dispatchWorkspace] = useReducer(
+    workspaceReducer,
+    initialWorkspace
+  );
   const { activeId, documents } = workspace;
   const editdorState = documents.find(({ id }) => id === activeId)!.state;
-  const dispatch = (action: Action) => dispatchWorkspace({ type: "edit", id: activeId, action });
+  const dispatch = (action: Action) =>
+    dispatchWorkspace({ type: "edit", id: activeId, action });
 
   const updateOfflineTD = (offlineTD: string) => {
     dispatch({ type: UPDATE_OFFLINE_TD, offlineTD: offlineTD });
@@ -283,10 +302,17 @@ const GlobalState: React.FC<IGlobalStateProps> = ({ children }) => {
         activeDocumentId: activeId,
         documentTabs: documents.map(({ id, label, state }) => ({
           id,
-          label: label ?? (state.name || (typeof state.parsedTD?.title === "string" && state.parsedTD.title) || "Untitled"),
+          label:
+            label ??
+            (state.name ||
+              (typeof state.parsedTD?.title === "string" &&
+                state.parsedTD.title) ||
+              "Untitled"),
           isModified: state.isModified,
         })),
-        hasOpenContent: documents.some(({ state }) => state.isModified || Boolean(state.offlineTD.trim())),
+        hasOpenContent: documents.some(
+          ({ state }) => state.isModified || Boolean(state.offlineTD.trim())
+        ),
         openDocuments: (files) => dispatchWorkspace({ type: "open", files }),
         selectDocument: (id) => dispatchWorkspace({ type: "select", id }),
         closeDocument: (id) => dispatchWorkspace({ type: "close", id }),

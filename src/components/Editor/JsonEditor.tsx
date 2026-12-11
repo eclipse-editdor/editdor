@@ -46,8 +46,14 @@ const JsonEditor: React.FC<JsonEditorProps> = ({
   const models = useRef(new Set<number>());
 
   useEffect(() => {
-    const validation = new Worker(new URL("../../workers/validationWorker.js", import.meta.url), { type: "module" });
-    const schema = new Worker(new URL("../../workers/schemaWorker.js", import.meta.url), { type: "module" });
+    const validation = new Worker(
+      new URL("../../workers/validationWorker.js", import.meta.url),
+      { type: "module" }
+    );
+    const schema = new Worker(
+      new URL("../../workers/schemaWorker.js", import.meta.url),
+      { type: "module" }
+    );
     workers.current = { validation, schema };
     return () => {
       validation.terminate();
@@ -61,18 +67,25 @@ const JsonEditor: React.FC<JsonEditorProps> = ({
     const openIds = new Set(context.documentTabs.map(({ id }) => id));
     for (const id of models.current) {
       if (openIds.has(id)) continue;
-      monacoApi.editor.getModel(monacoApi.Uri.parse(documentPath(id)))?.dispose();
+      monacoApi.editor
+        .getModel(monacoApi.Uri.parse(documentPath(id)))
+        ?.dispose();
     }
     openIds.add(activeDocumentId);
     models.current = openIds;
   }, [activeDocumentId, context.documentTabs, monacoApi]);
 
-  useEffect(() => () => {
-    if (!monacoApi) return;
-    for (const id of models.current) {
-      monacoApi.editor.getModel(monacoApi.Uri.parse(documentPath(id)))?.dispose();
-    }
-  }, [monacoApi]);
+  useEffect(
+    () => () => {
+      if (!monacoApi) return;
+      for (const id of models.current) {
+        monacoApi.editor
+          .getModel(monacoApi.Uri.parse(documentPath(id)))
+          ?.dispose();
+      }
+    },
+    [monacoApi]
+  );
 
   useEffect(() => {
     const currentWorkers = workers.current;
@@ -85,7 +98,9 @@ const JsonEditor: React.FC<JsonEditorProps> = ({
         customMessage: "Validation could not complete.",
       });
     };
-    currentWorkers.validation.onmessage = (event: MessageEvent<{ id: number; result?: IValidationMessage }>) => {
+    currentWorkers.validation.onmessage = (
+      event: MessageEvent<{ id: number; result?: IValidationMessage }>
+    ) => {
       if (event.data.id !== id) return;
       if (event.data.result?.report) {
         context.updateValidationMessage(event.data.result);
@@ -94,13 +109,17 @@ const JsonEditor: React.FC<JsonEditorProps> = ({
       }
     };
     currentWorkers.validation.onerror = reportValidationUnavailable;
-    currentWorkers.schema.onmessage = (event: MessageEvent<{ id: number; result: SchemaMapMessage }>) => {
+    currentWorkers.schema.onmessage = (
+      event: MessageEvent<{ id: number; result: SchemaMapMessage }>
+    ) => {
       if (event.data.id !== id) return;
       monacoApi.languages.json.jsonDefaults.setDiagnosticsOptions({
         validate: true,
         enableSchemaRequest: true,
         schemas: Array.from(event.data.result, ([uri, schema]) => ({
-          fileMatch: [documentPath(activeDocumentId)], uri, schema,
+          fileMatch: [documentPath(activeDocumentId)],
+          uri,
+          schema,
         })),
       });
     };
@@ -138,7 +157,8 @@ const JsonEditor: React.FC<JsonEditorProps> = ({
   }, [offlineTD, onEmptyChange]);
 
   const linkedOptions = Object.entries(context.linkedTd ?? {}).filter(
-    ([, value]) => value?.kind === "file" || (value && Object.keys(value).length > 0)
+    ([, value]) =>
+      value?.kind === "file" || (value && Object.keys(value).length > 0)
   );
 
   useEffect(() => {
@@ -165,7 +185,10 @@ const JsonEditor: React.FC<JsonEditorProps> = ({
 
       if (viewState) {
         setTimeout(() => {
-          if (currentEditor.getModel()?.uri.toString() === documentPath(activeDocumentId)) {
+          if (
+            currentEditor.getModel()?.uri.toString() ===
+            documentPath(activeDocumentId)
+          ) {
             currentEditor.restoreViewState(viewState);
           }
         }, 0);
@@ -211,7 +234,11 @@ const JsonEditor: React.FC<JsonEditorProps> = ({
             className="w-1/2 max-w-md cursor-pointer truncate rounded-md border border-[#3c3c3c] bg-[#252526] px-3 py-1.5 text-sm font-medium text-white transition-colors hover:border-[#5a5a5a] focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
             onChange={() => changeLinkedTd()}
           >
-            {linkedOptions.map(([href]) => <option value={href} key={href}>{href}</option>)}
+            {linkedOptions.map(([href]) => (
+              <option value={href} key={href}>
+                {href}
+              </option>
+            ))}
           </select>
         </div>
       )}

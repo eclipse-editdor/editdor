@@ -282,12 +282,14 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
           : form.op === "readproperty" ||
             (form.op === undefined && !property?.writeOnly);
         return readable
-          ? [{
-              ...form,
-              id: `${propName} - ${index}`,
-              propName,
-              description: property?.description ?? "",
-            }]
+          ? [
+              {
+                ...form,
+                id: `${propName} - ${index}`,
+                propName,
+                description: property?.description ?? "",
+              },
+            ]
           : [];
       });
     });
@@ -499,8 +501,8 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
             </button>
           </div>
           {summary.errorCount > 0 && (
-            <div className="bg-tdv-danger-soft text-tdv-text mt-4 rounded-lg p-3 text-sm">
-              <p className="text-tdv-danger font-medium">
+            <div className="mt-4 rounded-lg bg-tdv-danger-soft p-3 text-sm text-tdv-text">
+              <p className="font-medium text-tdv-danger">
                 Found {summary.errorCount} error
                 {summary.errorCount > 1 ? "s" : ""}
               </p>
@@ -660,11 +662,11 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
 
       {childrenContent && (
         <div
-          className={`${panel} ${isTable ? "p-4" : "divide-tdv-line divide-y"}`}
+          className={`${panel} ${isTable ? "p-4" : "divide-y divide-tdv-line"}`}
         >
           {childrenContent}
           {Array.isArray(childrenContent) && childrenContent.length === 0 && (
-            <p className="text-tdv-muted px-4 py-6 text-center text-sm">
+            <p className="px-4 py-6 text-center text-sm text-tdv-muted">
               {total === 0
                 ? `No ${interaction} yet`
                 : `No ${interaction} match “${filter.trim()}”`}
@@ -683,7 +685,10 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
           rightButton="Save"
         >
           {editorError && (
-            <p role="alert" className="bg-tdv-danger-soft text-tdv-danger mb-2 break-words rounded-md p-2 text-sm">
+            <p
+              role="alert"
+              className="mb-2 break-words rounded-md bg-tdv-danger-soft p-2 text-sm text-tdv-danger"
+            >
               {editorError}
             </p>
           )}

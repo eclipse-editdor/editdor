@@ -107,12 +107,18 @@ it("shows all checks as pending until validation reports a result", async () => 
     const context = useContext(ediTDorContext);
     return (
       <>
-        <textarea aria-label="JSON source" onChange={(event) => context.updateOfflineTD(event.target.value)} />
+        <textarea
+          aria-label="JSON source"
+          onChange={(event) => context.updateOfflineTD(event.target.value)}
+        />
         <button
           type="button"
           onClick={async () => {
             const result = await tdValidator(context.offlineTD, () => {}, {});
-            context.updateValidationMessage({ ...defaultContext.validationMessage, ...result });
+            context.updateValidationMessage({
+              ...defaultContext.validationMessage,
+              ...result,
+            });
           }}
         >
           Finish validation
@@ -122,7 +128,11 @@ it("shows all checks as pending until validation reports a result", async () => 
     );
   };
 
-  render(<GlobalState><ValidationHarness /></GlobalState>);
+  render(
+    <GlobalState>
+      <ValidationHarness />
+    </GlobalState>
+  );
   const editor = screen.getByRole("textbox", { name: "JSON source" });
   const checks = screen.getByRole("group", { name: "Validation checks" });
   fireEvent.change(editor, { target: { value: '{"title":' } });

@@ -49,7 +49,11 @@ vi.mock("../components/Editor/JsonEditor", () => ({
     return (
       <>
         <pre data-testid="offline-td">{offlineTD}</pre>
-        <textarea aria-label="JSON source" value={offlineTD} onChange={(event) => updateOfflineTD(event.target.value)} />
+        <textarea
+          aria-label="JSON source"
+          value={offlineTD}
+          onChange={(event) => updateOfflineTD(event.target.value)}
+        />
       </>
     );
   },
@@ -239,10 +243,17 @@ test("loads native selections only after the picker closes and reports unreadabl
     finishRead = () => resolve('{"title":"Lamp"}');
   });
   const handles = [
-    { name: "missing.json", getFile: vi.fn().mockRejectedValue(new Error("Unavailable")) },
-    { name: "lamp.json", getFile: vi.fn().mockResolvedValue({
-      name: "lamp.json", text: () => text,
-    }) },
+    {
+      name: "missing.json",
+      getFile: vi.fn().mockRejectedValue(new Error("Unavailable")),
+    },
+    {
+      name: "lamp.json",
+      getFile: vi.fn().mockResolvedValue({
+        name: "lamp.json",
+        text: () => text,
+      }),
+    },
   ];
   let finishSelection = () => {};
   const selection = new Promise<typeof handles>((resolve) => {
@@ -262,15 +273,23 @@ test("loads native selections only after the picker closes and reports unreadabl
   await act(async () => finishRead());
 
   expect(workspace).toHaveAttribute("aria-busy", "false");
-  expect(screen.getByRole("tab", { name: "lamp.json", selected: true })).toBeInTheDocument();
-  expect(picker).toHaveBeenCalledWith(expect.objectContaining({ multiple: true }));
-  expect(screen.queryByRole("tab", { name: "missing.json" })).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("tab", { name: "lamp.json", selected: true })
+  ).toBeInTheDocument();
+  expect(picker).toHaveBeenCalledWith(
+    expect.objectContaining({ multiple: true })
+  );
+  expect(
+    screen.queryByRole("tab", { name: "missing.json" })
+  ).not.toBeInTheDocument();
   expect(screen.getByText("Could not read: missing.json")).toBeInTheDocument();
 });
 
 test("loads a native download only after the save picker closes", async () => {
   let finishWrite = () => {};
-  const writing = new Promise<void>((resolve) => { finishWrite = resolve; });
+  const writing = new Promise<void>((resolve) => {
+    finishWrite = resolve;
+  });
   const write = vi.fn().mockReturnValue(writing);
   const fileHandle = {
     createWritable: async () => ({ write, close: async () => {} }),
@@ -305,16 +324,29 @@ test("opens multiple files and keeps the editor, viewer, and drafts scoped to th
   const sensorText = '{"title":"Sensor"}';
   const upload = (...files: File[]) => {
     fireEvent.click(screen.getByRole("button", { name: /^open$/i }));
-    fireEvent.change(document.getElementById("fileInput")!, { target: { files } });
+    fireEvent.change(document.getElementById("fileInput")!, {
+      target: { files },
+    });
   };
-  upload(new File([lampText], "lamp.json"), new File([sensorText], "sensor.jsonld"));
+  upload(
+    new File([lampText], "lamp.json"),
+    new File([sensorText], "sensor.jsonld")
+  );
 
-  const lamp = await screen.findByRole("tab", { name: "lamp.json", selected: true });
-  const sensor = screen.getByRole("tab", { name: "sensor.jsonld", selected: false });
+  const lamp = await screen.findByRole("tab", {
+    name: "lamp.json",
+    selected: true,
+  });
+  const sensor = screen.getByRole("tab", {
+    name: "sensor.jsonld",
+    selected: false,
+  });
   const editor = screen.getByRole("textbox", { name: "JSON source" });
   expect(editor).toHaveValue(lampText);
   expect(screen.getByRole("heading", { name: "Lamp" })).toBeInTheDocument();
-  expect(screen.queryByRole("tab", { name: "Untitled" })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("tab", { name: "Untitled" })
+  ).not.toBeInTheDocument();
 
   fireEvent.keyDown(lamp, { key: "ArrowRight" });
   expect(sensor).toHaveFocus();
@@ -338,7 +370,9 @@ test("opens multiple files and keeps the editor, viewer, and drafts scoped to th
   expect(sensor).toBeInTheDocument();
   fireEvent.keyDown(sensor, { key: "Delete" });
   expect(sensor).not.toBeInTheDocument();
-  expect(screen.getByRole("tab", { name: "door.json", selected: true })).toHaveFocus();
+  expect(
+    screen.getByRole("tab", { name: "door.json", selected: true })
+  ).toHaveFocus();
   expect(screen.getByRole("heading", { name: "Door" })).toBeInTheDocument();
 });
 

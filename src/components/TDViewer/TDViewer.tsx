@@ -76,7 +76,10 @@ const TDViewer: React.FC<ITDViewerProps> = ({
       context.openDocuments(files);
       const errors = [
         ...failedNames.map((name: string) => `${name}: could not read file`),
-        ...rejections.map(({ file, errors }) => `${file.name}: ${errors.map(({ message }) => message).join(", ")}`),
+        ...rejections.map(
+          ({ file, errors }) =>
+            `${file.name}: ${errors.map(({ message }) => message).join(", ")}`
+        ),
       ];
       if (errors.length) onFileError?.(errors.join("; "));
     },
@@ -100,7 +103,7 @@ const TDViewer: React.FC<ITDViewerProps> = ({
     return (
       <div
         {...getRootProps()}
-        className="bg-tdv-canvas flex h-full w-full items-center justify-center p-6 text-center antialiased"
+        className="flex h-full w-full items-center justify-center bg-tdv-canvas p-6 text-center antialiased"
       >
         <input {...getInputProps({ "aria-hidden": true })} />
         <button
@@ -115,15 +118,15 @@ const TDViewer: React.FC<ITDViewerProps> = ({
             className={isDragActive ? "text-tdv-accent" : "text-tdv-icon"}
           />
           {isDragActive ? (
-            <span className="text-tdv-text pt-4 text-base font-medium">
+            <span className="pt-4 text-base font-medium text-tdv-text">
               Drop files to open them
             </span>
           ) : (
             <>
-              <span className="text-tdv-text pt-4 text-base font-medium">
+              <span className="pt-4 text-base font-medium text-tdv-text">
                 Open Thing Descriptions
               </span>
-              <span className="text-tdv-muted pt-1 text-sm">
+              <span className="pt-1 text-sm text-tdv-muted">
                 Drop .json or .jsonld files here
               </span>
             </>
@@ -160,7 +163,7 @@ const TDViewer: React.FC<ITDViewerProps> = ({
   return (
     <div
       {...getRootProps()}
-      className={`bg-tdv-canvas text-tdv-text h-full w-full overflow-auto p-6 antialiased ${isDragActive ? "outline outline-2 -outline-offset-2 outline-tdv-accent" : ""}`}
+      className={`h-full w-full overflow-auto bg-tdv-canvas p-6 text-tdv-text antialiased ${isDragActive ? "outline outline-2 -outline-offset-2 outline-tdv-accent" : ""}`}
     >
       {!readOnly && <input {...getInputProps({ "aria-hidden": true })} />}
       {!readOnly && onUndo && onRedo && (
@@ -168,16 +171,16 @@ const TDViewer: React.FC<ITDViewerProps> = ({
       )}
       {td !== undefined && Object.keys(td).length > 0 && (
         <div>
-          <p className="text-tdv-muted text-xs font-medium uppercase tracking-wider">
+          <p className="text-xs font-medium uppercase tracking-wider text-tdv-muted">
             {isThingModel ? "Thing Model" : "Thing Description"}
           </p>
           {td.title && (
-            <h1 className="text-tdv-text pt-1 text-2xl font-semibold tracking-tight [text-wrap:balance]">
+            <h1 className="pt-1 text-2xl font-semibold tracking-tight text-tdv-text [text-wrap:balance]">
               {getDirectedValue(td, "title", td["@context"])}
             </h1>
           )}
           {td.description && (
-            <p className="text-tdv-muted max-w-prose pt-2 text-sm [text-wrap:pretty]">
+            <p className="max-w-prose pt-2 text-sm text-tdv-muted [text-wrap:pretty]">
               {getDirectedValue(td, "description", td["@context"])}
             </p>
           )}

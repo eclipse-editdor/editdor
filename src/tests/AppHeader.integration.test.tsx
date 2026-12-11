@@ -195,7 +195,8 @@ describe("Integration test on rendering elements, actions and errors", () => {
     "requests a page-close warning: $warns for $offlineTD",
     ({ offlineTD, warns }) => {
       const { unmount } = renderWithContext({ offlineTD });
-      const beforeUnload = () => new Event("beforeunload", { cancelable: true });
+      const beforeUnload = () =>
+        new Event("beforeunload", { cancelable: true });
 
       expect(window.dispatchEvent(beforeUnload())).toBe(!warns);
 
@@ -325,7 +326,13 @@ describe("Integration test on rendering elements, actions and errors", () => {
     (offlineTD) => {
       renderWithContext({ offlineTD, parsedTD: { "@type": "tm:ThingModel" } });
 
-      for (const name of ["Send TD", "Contribute", "Share", "To TD", "Download"]) {
+      for (const name of [
+        "Send TD",
+        "Contribute",
+        "Share",
+        "To TD",
+        "Download",
+      ]) {
         expect(screen.getByRole("button", { name })).toBeDisabled();
       }
       for (const name of ["Open", "Create", "Settings"]) {
@@ -371,9 +378,7 @@ describe("Integration test on rendering elements, actions and errors", () => {
       parsedTD: THING_DESCRIPTION_LAMP_JSON,
     });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /^contribute$/i })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /^contribute$/i }));
 
     expect(
       screen.getByText(/the tm must have the following pair key\/value/i)
@@ -423,9 +428,7 @@ describe("Integration test on rendering elements, actions and errors", () => {
       },
     });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /^contribute$/i })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /^contribute$/i }));
 
     expect(
       screen.getByText("Contribute To Catalog Dialog")
@@ -433,7 +436,10 @@ describe("Integration test on rendering elements, actions and errors", () => {
   });
 
   test("opens the Convert TM dialog when To TD is clicked", () => {
-    const thingModel = { ...THING_DESCRIPTION_LAMP_JSON, "@type": "tm:ThingModel" };
+    const thingModel = {
+      ...THING_DESCRIPTION_LAMP_JSON,
+      "@type": "tm:ThingModel",
+    };
     renderWithContext({
       offlineTD: JSON.stringify(thingModel),
       parsedTD: thingModel,
@@ -453,7 +459,9 @@ describe("Integration test on rendering elements, actions and errors", () => {
     const { contextValue } = renderWithContext({ isModified: true });
     fireEvent.click(screen.getByRole("button", { name: /open/i }));
 
-    await waitFor(() => expect(contextValue.openDocuments).toHaveBeenCalledWith(files));
+    await waitFor(() =>
+      expect(contextValue.openDocuments).toHaveBeenCalledWith(files)
+    );
     expect(window.confirm).not.toHaveBeenCalled();
     expect(contextValue.updateOfflineTD).not.toHaveBeenCalled();
   });

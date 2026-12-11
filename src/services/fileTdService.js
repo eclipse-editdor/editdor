@@ -45,16 +45,20 @@ const readFromFile = async () => {
 const readBatch = async (entries, read) => {
   const results = await Promise.allSettled(entries.map(read));
   return {
-    files: results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []),
-    failedNames: entries.filter((_, index) => results[index].status === "rejected")
+    files: results.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value] : []
+    ),
+    failedNames: entries
+      .filter((_, index) => results[index].status === "rejected")
       .map((entry) => entry.name),
   };
 };
 
-const readLocalFiles = (files) => readBatch(files, async (file) => ({
-  td: await readFileHTML5(file),
-  fileName: file.name,
-}));
+const readLocalFiles = (files) =>
+  readBatch(files, async (file) => ({
+    td: await readFileHTML5(file),
+    fileName: file.name,
+  }));
 
 const readFromFiles = async (onReadStart = () => {}) => {
   if (!("showOpenFilePicker" in window)) {
@@ -97,7 +101,8 @@ const readFileHTML5 = async (file) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
     reader.onerror = () => reject(reader.error);
-    reader.onabort = () => reject(new DOMException("File reading canceled", "AbortError"));
+    reader.onabort = () =>
+      reject(new DOMException("File reading canceled", "AbortError"));
     reader.readAsText(file);
   });
 };
@@ -114,7 +119,12 @@ const readFileHTML5 = async (file) => {
  * the existing file will be updated. Returns the used file handle object
  * or the file name.
  */
-const saveToFile = async (fileName, fileHandle, tdStr, onWriteStart = () => {}) => {
+const saveToFile = async (
+  fileName,
+  fileHandle,
+  tdStr,
+  onWriteStart = () => {}
+) => {
   if (!hasNativeFS()) {
     downloadTdHTML5(fileName, tdStr);
     return fileName;

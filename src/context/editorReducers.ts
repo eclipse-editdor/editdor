@@ -96,7 +96,10 @@ const updateOfflineTDReducer = (
   let parsedTD: ThingDescription;
   try {
     const parsed = JSON.parse(offlineTD);
-    parsedTD = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    parsedTD =
+      parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed
+        : {};
   } catch (e) {
     // console.error((e as Error).message);
     return {
@@ -120,7 +123,10 @@ const updateOfflineTDReducer = (
       ) as HTMLInputElement | null;
       const href = linkedTdElement?.value || "";
       if (href === "") {
-        linkedTd = { ...linkedTd, [parsedTD?.title || "ediTDor Thing"]: parsedTD };
+        linkedTd = {
+          ...linkedTd,
+          [parsedTD?.title || "ediTDor Thing"]: parsedTD,
+        };
       } else {
         linkedTd = { ...linkedTd, [href]: parsedTD };
       }

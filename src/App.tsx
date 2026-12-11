@@ -66,7 +66,10 @@ const App = () => {
 
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const tabListRef = useRef<HTMLDivElement>(null);
-  const getEditorText = React.useCallback(() => editorRef.current?.getValue(), []);
+  const getEditorText = React.useCallback(
+    () => editorRef.current?.getValue(),
+    []
+  );
   const [isEditorEmpty, setIsEditorEmpty] = useState<boolean>();
   const [jsonIndentation, setJsonIndentation] = useState<2 | 4>(2);
   const [customBreakpointsState, setCustomBreakpointsState] = useState(0);
@@ -347,7 +350,8 @@ const App = () => {
     return () => animations.forEach((animation) => animation.cancel());
   }, [viewerFirst]);
 
-  const { activeDocumentId, documentTabs, selectDocument, closeDocument } = context;
+  const { activeDocumentId, documentTabs, selectDocument, closeDocument } =
+    context;
   useEffect(() => {
     tabListRef.current
       ?.querySelector(`#document-tab-${activeDocumentId}`)
@@ -355,14 +359,18 @@ const App = () => {
   }, [activeDocumentId]);
 
   const focusTab = (id: number) => {
-    tabListRef.current?.querySelector<HTMLButtonElement>(`#document-tab-${id}`)?.focus();
+    tabListRef.current
+      ?.querySelector<HTMLButtonElement>(`#document-tab-${id}`)
+      ?.focus();
   };
   const closeTab = (index: number) => {
     const tab = documentTabs[index];
-    if (tab.isModified && !window.confirm(`Discard changes to ${tab.label}?`)) return;
-    const next = tab.id === activeDocumentId
-      ? documentTabs[index + 1] ?? documentTabs[index - 1]
-      : documentTabs.find(({ id }) => id === activeDocumentId);
+    if (tab.isModified && !window.confirm(`Discard changes to ${tab.label}?`))
+      return;
+    const next =
+      tab.id === activeDocumentId
+        ? (documentTabs[index + 1] ?? documentTabs[index - 1])
+        : documentTabs.find(({ id }) => id === activeDocumentId);
     if (next) focusTab(next.id);
     closeDocument(tab.id);
   };
@@ -379,14 +387,20 @@ const App = () => {
           {documentTabs.map((tab, index) => {
             const selected = tab.id === activeDocumentId;
             return (
-              <div key={tab.id} role="presentation" className={`flex min-w-0 max-w-44 shrink-0 items-center border-r border-[#3c3c3c] ${selected ? "border-t-2 border-t-blue-400 bg-[#1e1e1e] text-white" : "border-t-2 border-t-transparent text-gray-400"}`}>
+              <div
+                key={tab.id}
+                role="presentation"
+                className={`flex min-w-0 max-w-44 shrink-0 items-center border-r border-[#3c3c3c] ${selected ? "border-t-2 border-t-blue-400 bg-[#1e1e1e] text-white" : "border-t-2 border-t-transparent text-gray-400"}`}
+              >
                 <button
                   id={`document-tab-${tab.id}`}
                   type="button"
                   role="tab"
                   aria-controls={`document-panel-${tab.id}`}
                   aria-selected={selected}
-                  aria-label={tab.isModified ? `${tab.label}, unsaved changes` : tab.label}
+                  aria-label={
+                    tab.isModified ? `${tab.label}, unsaved changes` : tab.label
+                  }
                   tabIndex={selected ? 0 : -1}
                   title={tab.label}
                   className="flex h-full min-w-0 items-center gap-1.5 pl-2 pr-1 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-400"
@@ -395,12 +409,24 @@ const App = () => {
                     const count = documentTabs.length;
                     let nextIndex: number;
                     switch (event.key) {
-                      case "ArrowLeft": nextIndex = (index + count - 1) % count; break;
-                      case "ArrowRight": nextIndex = (index + 1) % count; break;
-                      case "Home": nextIndex = 0; break;
-                      case "End": nextIndex = count - 1; break;
-                      case "Delete": event.preventDefault(); closeTab(index); return;
-                      default: return;
+                      case "ArrowLeft":
+                        nextIndex = (index + count - 1) % count;
+                        break;
+                      case "ArrowRight":
+                        nextIndex = (index + 1) % count;
+                        break;
+                      case "Home":
+                        nextIndex = 0;
+                        break;
+                      case "End":
+                        nextIndex = count - 1;
+                        break;
+                      case "Delete":
+                        event.preventDefault();
+                        closeTab(index);
+                        return;
+                      default:
+                        return;
                     }
                     event.preventDefault();
                     const nextId = documentTabs[nextIndex].id;
@@ -409,7 +435,12 @@ const App = () => {
                   }}
                 >
                   <span className="truncate">{tab.label}</span>
-                  {tab.isModified && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-300" />}
+                  {tab.isModified && (
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-300"
+                    />
+                  )}
                 </button>
                 <button
                   type="button"
@@ -425,10 +456,24 @@ const App = () => {
             );
           })}
         </div>
-        {documentTabs.map(({ id }) => id !== activeDocumentId && (
-          <div key={id} id={`document-panel-${id}`} role="tabpanel" aria-labelledby={`document-tab-${id}`} hidden />
-        ))}
-        <div id={`document-panel-${activeDocumentId}`} role="tabpanel" aria-labelledby={`document-tab-${activeDocumentId}`} className="min-h-0 flex-1">
+        {documentTabs.map(
+          ({ id }) =>
+            id !== activeDocumentId && (
+              <div
+                key={id}
+                id={`document-panel-${id}`}
+                role="tabpanel"
+                aria-labelledby={`document-tab-${id}`}
+                hidden
+              />
+            )
+        )}
+        <div
+          id={`document-panel-${activeDocumentId}`}
+          role="tabpanel"
+          aria-labelledby={`document-tab-${activeDocumentId}`}
+          className="min-h-0 flex-1"
+        >
           <JsonEditor
             editorRef={editorRef}
             jsonIndentation={jsonIndentation}

@@ -27,7 +27,7 @@ const ValidationStatus: React.FC<{
   label: string;
   state: ValidationState;
 }> = ({ label, state }) => (
-  <div className="text-tdv-text flex items-center gap-2 text-sm">
+  <div className="flex items-center gap-2 text-sm text-tdv-text">
     <span
       className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${state === "failed" ? "bg-tdv-danger-soft text-tdv-danger" : state === "passed" ? toneClasses.invoke : "bg-tdv-chip text-tdv-muted"}`}
     >
@@ -35,16 +35,22 @@ const ValidationStatus: React.FC<{
       {state === "failed" && <X size={10} strokeWidth={3} />}
     </span>
     <h2>{label}</h2>
-    {state === "pending" && <span className="text-tdv-muted text-xs">Checking&hellip;</span>}
-    {state === null && <span className="text-tdv-muted text-xs">Not checked</span>}
-    {state === "warning" && <span className="text-tdv-muted text-xs">Warning</span>}
+    {state === "pending" && (
+      <span className="text-xs text-tdv-muted">Checking&hellip;</span>
+    )}
+    {state === null && (
+      <span className="text-xs text-tdv-muted">Not checked</span>
+    )}
+    {state === "warning" && (
+      <span className="text-xs text-tdv-muted">Warning</span>
+    )}
   </div>
 );
 
 const ValidationError: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => (
-  <div className="bg-tdv-danger-soft text-tdv-text mb-1 flex items-start gap-3 rounded-lg p-2 text-sm">
+  <div className="mb-1 flex items-start gap-3 rounded-lg bg-tdv-danger-soft p-2 text-sm text-tdv-text">
     <span className={`${badge} bg-tdv-danger-soft text-tdv-danger`}>Error</span>
     <div className="min-w-0 break-words py-0.5">{children}</div>
   </div>
@@ -60,21 +66,36 @@ const ValidationView: React.FC<ValidationViewProps> = ({
   onRedo: handleRedo,
 }) => {
   const { validationMessage } = useContext(ediTDorContext);
-  const { pending, report, details, detailComments, validationErrors, customMessage } = validationMessage;
-  const jsonValidation = pending ? "pending" : report.json ?? report.jsonld;
+  const {
+    pending,
+    report,
+    details,
+    detailComments,
+    validationErrors,
+    customMessage,
+  } = validationMessage;
+  const jsonValidation = pending ? "pending" : (report.json ?? report.jsonld);
   const jsonSchemaValidation = pending ? "pending" : report.schema;
   const additionalValidation = pending ? "pending" : report.additional;
-  const reportValidationErrors = additionalValidation === "failed"
-    ? (Object.keys(details) as (keyof typeof details)[])
-        .filter((key) => details[key] === "failed")
-        .map((key) => detailComments[key])
-        .filter(Boolean)
-    : [];
+  const reportValidationErrors =
+    additionalValidation === "failed"
+      ? (Object.keys(details) as (keyof typeof details)[])
+          .filter((key) => details[key] === "failed")
+          .map((key) => detailComments[key])
+          .filter(Boolean)
+      : [];
 
   return (
     <div className="mb-8 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 sm:gap-x-6">
-      <div className="flex min-w-0 flex-col gap-1.5" role="group" aria-label="Validation checks" aria-busy={Boolean(pending)}>
-        {!pending && customMessage && <ValidationError>{customMessage}</ValidationError>}
+      <div
+        className="flex min-w-0 flex-col gap-1.5"
+        role="group"
+        aria-label="Validation checks"
+        aria-busy={Boolean(pending)}
+      >
+        {!pending && customMessage && (
+          <ValidationError>{customMessage}</ValidationError>
+        )}
         <ValidationStatus label="JSON Validation" state={jsonValidation} />
         {jsonValidation === "failed" && (
           <ValidationError>

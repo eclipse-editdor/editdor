@@ -1,5 +1,11 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import InteractionSection from "../components/TDViewer/components/InteractionSection";
 import ediTDorContext from "../context/ediTDorContext";
@@ -30,8 +36,18 @@ vi.mock("@node-wot/browser-bundle", () => ({
 }));
 
 vi.mock("@monaco-editor/react", () => ({
-  default: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
-    <textarea aria-label="JSON draft" value={value} onChange={(event) => onChange(event.target.value)} />
+  default: ({
+    value,
+    onChange,
+  }: {
+    value: string;
+    onChange: (value: string) => void;
+  }) => (
+    <textarea
+      aria-label="JSON draft"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
   ),
 }));
 
@@ -191,19 +207,29 @@ describe("InteractionSection affordance flows", () => {
     const table = screen.getByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(2);
     expect(within(table).getByDisplayValue("/read")).toBeVisible();
-    expect(within(table).getByText('{"contentType":"application/json"}')).toBeVisible();
+    expect(
+      within(table).getByText('{"contentType":"application/json"}')
+    ).toBeVisible();
 
-    const previewAll = screen.getByRole("button", { name: "Preview All Values" });
+    const previewAll = screen.getByRole("button", {
+      name: "Preview All Values",
+    });
     expect(table.compareDocumentPosition(previewAll)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
     );
     fireEvent.click(previewAll);
     expect(await within(table).findByText("42")).toBeVisible();
-    expect(readProperty).toHaveBeenCalledExactlyOnceWith("status", { formIndex: 1 });
+    expect(readProperty).toHaveBeenCalledExactlyOnceWith("status", {
+      formIndex: 1,
+    });
 
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "command" } });
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "command" },
+    });
     expect(within(table).getByText("No readable property forms")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Preview All Values" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Preview All Values" })
+    ).toBeDisabled();
   });
 
   test("puts Add form after existing forms in the expanded property", async () => {
@@ -216,7 +242,9 @@ describe("InteractionSection affordance flows", () => {
     fireEvent.click(screen.getByText("status"));
     const form = screen.getByText("https://mylamp.example.com/status");
     const addForm = await screen.findByRole("button", { name: "Add form" });
-    expect(form.compareDocumentPosition(addForm)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(form.compareDocumentPosition(addForm)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
   });
 
   test("shows a form save error and saves after the JSON is corrected", () => {
@@ -228,7 +256,9 @@ describe("InteractionSection affordance flows", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
-    const editControl = screen.getByRole("table").querySelector('[data-tooltip-id="edit"]');
+    const editControl = screen
+      .getByRole("table")
+      .querySelector('[data-tooltip-id="edit"]');
     expect(editControl).not.toBeNull();
     if (!editControl) return;
     fireEvent.click(editControl);
@@ -246,7 +276,9 @@ describe("InteractionSection affordance flows", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     fireEvent.click(save);
 
-    expect(screen.queryByRole("textbox", { name: "JSON draft" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: "JSON draft" })
+    ).not.toBeInTheDocument();
     expect(getOfflineTdJson().properties.status.forms[0].href).toBe("/updated");
   });
 

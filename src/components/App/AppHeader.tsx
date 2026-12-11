@@ -110,7 +110,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({
       );
       context.openDocuments(files);
       if (failedNames.length) {
-        setErrorDisplay({ state: true, message: `Could not read: ${failedNames.join(", ")}` });
+        setErrorDisplay({
+          state: true,
+          message: `Could not read: ${failedNames.join(", ")}`,
+        });
       }
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
@@ -192,7 +195,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
   useEffect(() => {
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!context.hasOpenContent && !(getEditorText?.() ?? offlineTD)?.trim()) return;
+      if (!context.hasOpenContent && !(getEditorText?.() ?? offlineTD)?.trim())
+        return;
 
       event.preventDefault();
       event.returnValue = true;
@@ -308,7 +312,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             <div className="text-xs">Contribute</div>
           </Button>
 
-          <Button onClick={handleOpenShareDialog} disabled={documentActionsDisabled}>
+          <Button
+            onClick={handleOpenShareDialog}
+            disabled={documentActionsDisabled}
+          >
             <Link />
             <div className="text-xs">Share</div>
           </Button>
