@@ -13,23 +13,32 @@
 import React from "react";
 import { Search } from "react-feather";
 
-const SearchBar: React.FC<any> = (props) => {
+interface ISearchBarProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  ariaLabel: string;
+}
+
+const SearchBar: React.FC<ISearchBarProps> = (props) => {
   return (
-    <div className="td-viewer-search relative text-gray-600">
+    <div className="relative min-w-0">
+      <div
+        aria-hidden="true"
+        className="text-tdv-input-icon pointer-events-none absolute inset-y-0 left-2.5 flex items-center"
+      >
+        <Search size={14} />
+      </div>
+      {/* 16px on small screens keeps iOS from zooming the page on focus */}
       <input
         type="search"
-        autoComplete="on"
-        className="caret-gray h-9 place-self-center rounded-lg bg-gray-600 px-5 pr-10 text-sm text-white focus:outline-none"
-        onKeyUp={props.onKeyUp}
+        autoComplete="off"
+        className="border-tdv-input-border bg-tdv-input text-tdv-input-text placeholder:text-tdv-input-placeholder focus-visible:outline-tdv-focus h-8 w-52 max-w-full rounded-lg border pl-8 pr-2.5 text-base focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 md:text-sm"
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value)}
         placeholder={props.placeholder}
         aria-label={props.ariaLabel}
       />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute right-0 top-0 mr-4 mt-1"
-      >
-        <Search color="#2c2c2e"></Search>
-      </div>
     </div>
   );
 };

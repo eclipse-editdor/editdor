@@ -22,10 +22,7 @@ const hasNativeFS = () => {
  */
 const readFromFile = async () => {
   if (!hasNativeFS()) {
-    const file = await getFileHTML5();
-    if (!file) {
-      throw new Error("failed to get file through HTML5");
-    }
+    const [file] = await getFilesHTML5(false);
 
     const tdStr = await readFileHTML5(file);
     return {
@@ -34,7 +31,7 @@ const readFromFile = async () => {
     };
   }
 
-  const fileHandle = await getReadFileHandle();
+  const [fileHandle] = await getReadFileHandles(false);
   const file = await fileHandle.getFile();
   const tdStr = await file.text();
 
@@ -45,30 +42,62 @@ const readFromFile = async () => {
   };
 };
 
+const readBatch = async (entries, read) => {
+  const results = await Promise.allSettled(entries.map(read));
+  return {
+    files: results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []),
+    failedNames: entries.filter((_, index) => results[index].status === "rejected")
+      .map((entry) => entry.name),
+  };
+};
+
+const readLocalFiles = (files) => readBatch(files, async (file) => ({
+  td: await readFileHTML5(file),
+  fileName: file.name,
+}));
+
+const readFromFiles = async (onReadStart = () => {}) => {
+  if (!("showOpenFilePicker" in window)) {
+    const files = await getFilesHTML5(true);
+    onReadStart();
+    return readLocalFiles(files);
+  }
+
+  const handles = await getReadFileHandles(true);
+  if (handles.length) onReadStart();
+  return readBatch(handles, async (fileHandle) => {
+    const file = await fileHandle.getFile();
+    return { td: await file.text(), fileName: file.name, fileHandle };
+  });
+};
+
 /**
  * Open file input and return file contents.
  */
-const getFileHTML5 = async () => {
+const getFilesHTML5 = (multiple) => {
   return new Promise((resolve, reject) => {
     const fileInput = document.getElementById("fileInput");
-    fileInput.onchange = () => {
-      const file = fileInput.files[0];
-      if (file) {
-        return resolve(file);
-      }
-      return reject(new Error("AbortError"));
+    const finish = () => {
+      fileInput.removeEventListener("change", finish);
+      fileInput.removeEventListener("cancel", finish);
+      const files = Array.from(fileInput.files ?? []);
+      if (files.length) return resolve(files);
+      reject(new DOMException("File selection canceled", "AbortError"));
     };
+    fileInput.value = "";
+    fileInput.multiple = multiple;
+    fileInput.addEventListener("change", finish);
+    fileInput.addEventListener("cancel", finish);
     fileInput.click();
   });
 };
 
 const readFileHTML5 = async (file) => {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.addEventListener("loadend", (event) => {
-      const text = event.srcElement.result;
-      return resolve(text);
-    });
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.onabort = () => reject(new DOMException("File reading canceled", "AbortError"));
     reader.readAsText(file);
   });
 };
@@ -78,13 +107,14 @@ const readFileHTML5 = async (file) => {
  * @param {string} fileName
  * @param {object} fileHandle
  * @param {string} tdStr
+ * @param {() => void} [onWriteStart]
  * @returns
  *
  * If fileHandle is undefined, a new file will be created otherwise
  * the existing file will be updated. Returns the used file handle object
  * or the file name.
  */
-const saveToFile = async (fileName, fileHandle, tdStr) => {
+const saveToFile = async (fileName, fileHandle, tdStr, onWriteStart = () => {}) => {
   if (!hasNativeFS()) {
     downloadTdHTML5(fileName, tdStr);
     return fileName;
@@ -99,6 +129,7 @@ const saveToFile = async (fileName, fileHandle, tdStr) => {
     }
   }
 
+  onWriteStart();
   await writeToFile(fileHandle, tdStr);
   return fileHandle;
 };
@@ -128,14 +159,15 @@ const writeToFile = async (fileHandle, tdStr) => {
  * @param {string} tdStr
  */
 const downloadTdHTML5 = (filename, tdStr) => {
-  const td = JSON.parse(tdStr);
-  let tdTitle = td["id"] || td["title"];
-  if (!tdTitle) {
-    throw Error("the TD has to have either an id or a title to be saved");
-  }
+  if (!filename) {
+    const td = JSON.parse(tdStr);
+    const tdTitle = td["id"] || td["title"];
+    if (!tdTitle) {
+      throw Error("the TD has to have either an id or a title to be saved");
+    }
 
-  tdTitle = tdTitle.replace(/\s/g, "") + ".jsonld";
-  filename = filename || tdTitle;
+    filename = tdTitle.replace(/\s/g, "") + ".jsonld";
+  }
 
   const opts = { type: "application/ld+json" };
   const file = new File([tdStr], "", opts);
@@ -150,8 +182,9 @@ const downloadTdHTML5 = (filename, tdStr) => {
  * File Handle from native filesystem api
  * Only JSON/JSON+LD Files are supported
  */
-const getReadFileHandle = () => {
+const getReadFileHandles = async (multiple) => {
   const opts = {
+    multiple,
     types: [
       {
         description: "Thing Description",
@@ -161,10 +194,10 @@ const getReadFileHandle = () => {
   };
 
   if ("showOpenFilePicker" in window) {
-    return window.showOpenFilePicker(opts).then((handles) => handles[0]);
+    return window.showOpenFilePicker(opts);
   }
 
-  return window.chooseFileSystemEntries();
+  return [await window.chooseFileSystemEntries()];
 };
 
 const getWriteFileHandle = async () => {
@@ -197,4 +230,4 @@ const getWriteFileHandle = async () => {
   return await window.chooseFileSystemEntries(opts);
 };
 
-export { readFromFile, saveToFile };
+export { readFromFile, readFromFiles, readLocalFiles, saveToFile };

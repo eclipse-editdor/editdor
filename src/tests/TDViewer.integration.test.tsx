@@ -1,6 +1,11 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { useContext } from "react";
 import { describe, expect, it } from "vitest";
 import { TDViewer, type TDViewerProps } from "../viewer";
+import ValidationView from "../components/TDViewer/components/ValidationView";
+import ediTDorContext, { defaultContext } from "../context/ediTDorContext";
+import GlobalState from "../context/GlobalState";
+import { tdValidator } from "../external/TdPlayground";
 
 const description = {
   "@context": "https://www.w3.org/2022/wot/td/v1.1",
@@ -95,4 +100,43 @@ describe("public TDViewer", () => {
     expect(screen.getByText(/Greenhouse model/)).toBeVisible();
     expect(screen.getByRole("heading", { name: "humidity" })).toBeVisible();
   });
+});
+
+it("shows all checks as pending until validation reports a result", async () => {
+  const ValidationHarness = () => {
+    const context = useContext(ediTDorContext);
+    return (
+      <>
+        <textarea aria-label="JSON source" onChange={(event) => context.updateOfflineTD(event.target.value)} />
+        <button
+          type="button"
+          onClick={async () => {
+            const result = await tdValidator(context.offlineTD, () => {}, {});
+            context.updateValidationMessage({ ...defaultContext.validationMessage, ...result });
+          }}
+        >
+          Finish validation
+        </button>
+        <ValidationView onUndo={() => {}} onRedo={() => {}} />
+      </>
+    );
+  };
+
+  render(<GlobalState><ValidationHarness /></GlobalState>);
+  const editor = screen.getByRole("textbox", { name: "JSON source" });
+  const checks = screen.getByRole("group", { name: "Validation checks" });
+  fireEvent.change(editor, { target: { value: '{"title":' } });
+
+  expect(checks).toHaveAttribute("aria-busy", "true");
+  expect(within(checks).getAllByText(/^Checking/)).toHaveLength(3);
+  expect(within(checks).queryByText("Error")).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Finish validation" }));
+  expect(await within(checks).findByText("Error")).toBeVisible();
+  expect(checks).toHaveAttribute("aria-busy", "false");
+  expect(within(checks).getAllByText("Not checked")).toHaveLength(2);
+
+  fireEvent.change(editor, { target: { value: JSON.stringify(description) } });
+  expect(within(checks).getAllByText(/^Checking/)).toHaveLength(3);
+  expect(within(checks).queryByText("Error")).not.toBeInTheDocument();
 });

@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import InteractionSection from "../components/TDViewer/components/InteractionSection";
 import ediTDorContext from "../context/ediTDorContext";
@@ -10,12 +10,16 @@ import {
   createContextValue,
 } from "./constants";
 
+const { readProperty } = vi.hoisted(() => ({
+  readProperty: vi.fn().mockResolvedValue({ value: async () => 42 }),
+}));
+
 vi.mock("@node-wot/browser-bundle", () => ({
   Core: {
     Servient: vi.fn().mockImplementation(() => ({
       addClientFactory: vi.fn(),
       start: vi.fn().mockResolvedValue({
-        consume: vi.fn(),
+        consume: vi.fn().mockResolvedValue({ readProperty }),
       }),
     })),
   },
@@ -26,7 +30,9 @@ vi.mock("@node-wot/browser-bundle", () => ({
 }));
 
 vi.mock("@monaco-editor/react", () => ({
-  default: () => <div data-testid="monaco-editor" />,
+  default: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
+    <textarea aria-label="JSON draft" value={value} onChange={(event) => onChange(event.target.value)} />
+  ),
 }));
 
 vi.mock("../components/Dialogs/AddActionDialog", async () => {
@@ -75,16 +81,6 @@ vi.mock("../components/Dialogs/AddFormDialog", async () => {
 
   return { default: MockAddFormDialog };
 });
-
-vi.mock("../components/Dialogs/ErrorDialog", () => ({
-  default: () => null,
-}));
-
-vi.mock("../components/Dialogs/DialogTemplate", () => ({
-  default: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
-}));
 
 vi.mock("../components/TDViewer/components/EditProperties", () => ({
   default: () => null,
@@ -164,10 +160,94 @@ const getOfflineTdJson = () => {
 
 describe("InteractionSection affordance flows", () => {
   beforeEach(() => {
+    readProperty.mockClear();
     Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
       configurable: true,
       value: vi.fn(),
     });
+  });
+
+  test("shows implicit read forms with structured fields and previews them by original index", async () => {
+    const td = {
+      ...THING_DESCRIPTION_LAMP_JSON,
+      properties: {
+        status: {
+          forms: [
+            { href: "/write", op: "writeproperty" },
+            { href: "/read", response: { contentType: "application/json" } },
+          ],
+        },
+        command: { writeOnly: true, forms: [{ href: "/command" }] },
+      },
+    };
+    const context = createContextValue({ offlineTD: JSON.stringify(td) });
+    render(
+      <ediTDorContext.Provider value={context}>
+        <InteractionSection interaction="Properties" />
+      </ediTDorContext.Provider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    const table = screen.getByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getByDisplayValue("/read")).toBeVisible();
+    expect(within(table).getByText('{"contentType":"application/json"}')).toBeVisible();
+
+    const previewAll = screen.getByRole("button", { name: "Preview All Values" });
+    expect(table.compareDocumentPosition(previewAll)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+    fireEvent.click(previewAll);
+    expect(await within(table).findByText("42")).toBeVisible();
+    expect(readProperty).toHaveBeenCalledExactlyOnceWith("status", { formIndex: 1 });
+
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "command" } });
+    expect(within(table).getByText("No readable property forms")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Preview All Values" })).toBeDisabled();
+  });
+
+  test("puts Add form after existing forms in the expanded property", async () => {
+    render(
+      <TestContextProvider>
+        <InteractionSection interaction="Properties" />
+      </TestContextProvider>
+    );
+
+    fireEvent.click(screen.getByText("status"));
+    const form = screen.getByText("https://mylamp.example.com/status");
+    const addForm = await screen.findByRole("button", { name: "Add form" });
+    expect(form.compareDocumentPosition(addForm)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  test("shows a form save error and saves after the JSON is corrected", () => {
+    render(
+      <TestContextProvider>
+        <InteractionSection interaction="Properties" />
+        <OfflineTdProbe />
+      </TestContextProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    const editControl = screen.getByRole("table").querySelector('[data-tooltip-id="edit"]');
+    expect(editControl).not.toBeNull();
+    if (!editControl) return;
+    fireEvent.click(editControl);
+
+    const draft = screen.getByRole("textbox", { name: "JSON draft" });
+    const save = screen.getByRole("button", { name: "Save" });
+    fireEvent.change(draft, { target: { value: '{"href":' } });
+    fireEvent.click(save);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Invalid JSON:/);
+    expect(draft).toHaveValue('{"href":');
+    expect(getOfflineTdJson()).toEqual(THING_DESCRIPTION_LAMP_JSON);
+
+    fireEvent.change(draft, { target: { value: '{"href":"/updated"}' } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(save);
+
+    expect(screen.queryByRole("textbox", { name: "JSON draft" })).not.toBeInTheDocument();
+    expect(getOfflineTdJson().properties.status.forms[0].href).toBe("/updated");
   });
 
   test("copies a property, opens the new affordance, and highlights it", async () => {

@@ -11,18 +11,44 @@
  * SPDX-License-Identifier: EPL-2.0 OR W3C-20150513
  ********************************************************************************/
 
-import { useContext, useMemo } from "react";
+import { useContext } from "react";
 import ediTDorContext from "../../../context/ediTDorContext";
-import { ImCheckmark, ImCross } from "react-icons/im";
-import { RotateCcw, RotateCw } from "react-feather";
-import BaseButton from "../base/BaseButton";
+import { Check, RotateCcw, RotateCw, X } from "react-feather";
+import { badge, secondaryButton, toneClasses } from "../viewerStyles";
 
-type ValidationState = "warning" | "passed" | "failed" | null;
+type ValidationState = "pending" | "warning" | "passed" | "failed" | null;
 
 type ValidationViewProps = {
   onUndo: () => void;
   onRedo: () => void;
 };
+
+const ValidationStatus: React.FC<{
+  label: string;
+  state: ValidationState;
+}> = ({ label, state }) => (
+  <div className="text-tdv-text flex items-center gap-2 text-sm">
+    <span
+      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${state === "failed" ? "bg-tdv-danger-soft text-tdv-danger" : state === "passed" ? toneClasses.invoke : "bg-tdv-chip text-tdv-muted"}`}
+    >
+      {state === "passed" && <Check size={10} strokeWidth={3} />}
+      {state === "failed" && <X size={10} strokeWidth={3} />}
+    </span>
+    <h2>{label}</h2>
+    {state === "pending" && <span className="text-tdv-muted text-xs">Checking&hellip;</span>}
+    {state === null && <span className="text-tdv-muted text-xs">Not checked</span>}
+    {state === "warning" && <span className="text-tdv-muted text-xs">Warning</span>}
+  </div>
+);
+
+const ValidationError: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => (
+  <div className="bg-tdv-danger-soft text-tdv-text mb-1 flex items-start gap-3 rounded-lg p-2 text-sm">
+    <span className={`${badge} bg-tdv-danger-soft text-tdv-danger`}>Error</span>
+    <div className="min-w-0 break-words py-0.5">{children}</div>
+  </div>
+);
 
 const GLOBAL_ERROR_PARSING_JSON =
   "JSON validation failed: Parsed object is not valid JSON.";
@@ -33,150 +59,59 @@ const ValidationView: React.FC<ValidationViewProps> = ({
   onUndo: handleUndo,
   onRedo: handleRedo,
 }) => {
-  const context = useContext(ediTDorContext);
-
-  // Object json errors
-  const jsonValidation = useMemo<ValidationState>(() => {
-    let r: ValidationState = null;
-    try {
-      r =
-        context.validationMessage.report.json === "passed" ||
-        context.validationMessage.report.json === "warning" ||
-        context.validationMessage.report.jsonld === "passed" ||
-        context.validationMessage.report.jsonld === "warning"
-          ? "passed"
-          : "failed";
-    } catch (e) {
-      return "failed";
-    }
-    return r;
-  }, [context]);
-
-  // Schenas validation
-  const jsonSchemaValidation: ValidationState = useMemo<ValidationState>(() => {
-    let s: ValidationState = null;
-    try {
-      s = context.validationMessage.report.schema;
-    } catch (e) {
-      return "failed";
-    }
-    return s;
-  }, [context]);
-
-  // Additional report validation
-  const reportValidation = useMemo<
-    (keyof typeof context.validationMessage.details)[]
-  >(() => {
-    try {
-      if (typeof context.validationMessage.details != "object") {
-        return [];
-      }
-      const details = context.validationMessage.details;
-
-      return (Object.keys(details) as (keyof typeof details)[]).filter(
-        (key) => details[key] === "failed"
-      );
-    } catch (e) {
-      return [];
-    }
-  }, [context]);
-
-  const reportValidationError = useMemo<string[]>(() => {
-    if (reportValidation.length === 0) {
-      return [];
-    }
-    try {
-      const comments = context.validationMessage.detailComments;
-      return reportValidation
-        .map((key) => comments[key])
-        .filter((v): v is string => typeof v === "string");
-    } catch (e) {
-      return [];
-    }
-  }, [reportValidation]);
+  const { validationMessage } = useContext(ediTDorContext);
+  const { pending, report, details, detailComments, validationErrors, customMessage } = validationMessage;
+  const jsonValidation = pending ? "pending" : report.json ?? report.jsonld;
+  const jsonSchemaValidation = pending ? "pending" : report.schema;
+  const additionalValidation = pending ? "pending" : report.additional;
+  const reportValidationErrors = additionalValidation === "failed"
+    ? (Object.keys(details) as (keyof typeof details)[])
+        .filter((key) => details[key] === "failed")
+        .map((key) => detailComments[key])
+        .filter(Boolean)
+    : [];
 
   return (
-    <>
-      <div className="col-span-4 mb-4 flex justify-end gap-2">
-        <BaseButton
-          onClick={handleUndo}
-          variant="primary"
-          type="button"
-          className="flex h-8 w-40 items-center justify-center px-3 py-1"
-        >
-          <RotateCcw size={16} strokeWidth={3} className="mr-2" />
-          <span className="font-bold">Undo</span>
-        </BaseButton>
-        <BaseButton
-          onClick={handleRedo}
-          variant="primary"
-          type="button"
-          className="flex h-8 w-40 items-center justify-center px-3 py-1"
-        >
-          <span className="mr-2 font-bold">Redo</span>
-          <RotateCw size={16} strokeWidth={3} />
-        </BaseButton>
-      </div>
-
-      <div className="mb-4 w-full rounded-md bg-gray-600 p-4 text-white">
-        <div className="flex items-center">
-          <h2 className="mr-2">JSON Validation</h2>
-          {jsonValidation === "passed" && <ImCheckmark color="#32CD32" />}
-          {jsonValidation === "failed" && <ImCross color="Red" />}
-        </div>
-
+    <div className="mb-8 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 sm:gap-x-6">
+      <div className="flex min-w-0 flex-col gap-1.5" role="group" aria-label="Validation checks" aria-busy={Boolean(pending)}>
+        {!pending && customMessage && <ValidationError>{customMessage}</ValidationError>}
+        <ValidationStatus label="JSON Validation" state={jsonValidation} />
         {jsonValidation === "failed" && (
-          <div className="bg-formRed border-formRed mb-4 mt-2 flex min-h-[2.5rem] w-full rounded-md border-2 bg-opacity-75 px-4">
-            <div className="flex h-6 w-16 justify-center self-center rounded-md bg-white">
-              <div className="place-self-center px-4 text-center text-xs text-black">
-                Error
-              </div>
-            </div>
-            <div className="place-self-center overflow-hidden pl-3 text-base">
-              {context.validationMessage?.validationErrors?.json ??
-                GLOBAL_ERROR_PARSING_JSON}
-            </div>
-          </div>
+          <ValidationError>
+            {validationErrors?.json || GLOBAL_ERROR_PARSING_JSON}
+          </ValidationError>
         )}
 
-        <div className="flex items-center">
-          <h2 className="mr-2">JSON Schema Validation </h2>
-          {jsonSchemaValidation === "passed" && <ImCheckmark color="#32CD32" />}
-          {jsonSchemaValidation === "failed" && <ImCross color="Red" />}
-        </div>
-
+        <ValidationStatus
+          label="JSON Schema Validation"
+          state={jsonSchemaValidation}
+        />
         {jsonSchemaValidation === "failed" && (
-          <div className="bg-formRed border-formRed mt-2 flex min-h-[2.5rem] w-full rounded-md border-2 bg-opacity-75 px-4">
-            <div className="flex h-6 w-16 justify-center self-center rounded-md bg-white">
-              <div className="place-self-center px-4 text-center text-xs text-black">
-                Error
-              </div>
-            </div>
-            <div className="place-self-center overflow-hidden pl-3 text-base">
-              {context.validationMessage?.validationErrors?.schema ??
-                DEFAULT_ERROR_SCHEMA}
-            </div>
-          </div>
+          <ValidationError>
+            {validationErrors?.schema || DEFAULT_ERROR_SCHEMA}
+          </ValidationError>
         )}
-        <div className="flex items-center">
-          <h2 className="mr-2">Additional Checks </h2>
-          {reportValidation.length === 0 && <ImCheckmark color="#32CD32" />}
-          {reportValidation.length > 0 && <ImCross color="Red" />}
-        </div>
-        {reportValidationError && reportValidationError.length > 0 && (
-          <div className="bg-formRed border-formRed mt-2 flex min-h-[2.5rem] w-full rounded-md border-2 bg-opacity-75 px-4">
-            <div className="flex h-6 w-16 justify-center self-center rounded-md bg-white">
-              <div className="place-self-center px-4 text-center text-xs text-black">
-                Error
-              </div>
-            </div>
-            <div className="place-self-center overflow-hidden pl-3 text-base">
-              {reportValidationError.join(", ")}
-            </div>
-          </div>
+
+        <ValidationStatus
+          label="Additional Checks"
+          state={additionalValidation}
+        />
+        {reportValidationErrors.length > 0 && (
+          <ValidationError>{reportValidationErrors.join(", ")}</ValidationError>
         )}
       </div>
-    </>
+
+      <div className="flex shrink-0 gap-2">
+        <button type="button" onClick={handleUndo} className={secondaryButton}>
+          <RotateCcw size={14} aria-hidden="true" />
+          Undo
+        </button>
+        <button type="button" onClick={handleRedo} className={secondaryButton}>
+          Redo
+          <RotateCw size={14} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
   );
 };
 

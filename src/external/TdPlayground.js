@@ -104,7 +104,7 @@ function tdValidator(tdString, logFunc, { checkDefaults = true, checkJsonLd = tr
             validationErrors.json = err.message;
             logFunc(err)
 
-            res({ report, details, detailComments, validationErrors })
+            return res({ report, details, detailComments, validationErrors })
         }
 
         let ajv = new Ajv({ strict: false }) // options can be passed, e.g. {allErrors: true}

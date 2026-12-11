@@ -44,29 +44,35 @@ vi.mock("@node-wot/browser-bundle", () => ({
 
 vi.mock("../components/Editor/JsonEditor", () => ({
   default: () => {
-    const { offlineTD } = useContext(ediTDorContext);
+    const { offlineTD, updateOfflineTD } = useContext(ediTDorContext);
 
-    return <pre data-testid="offline-td">{offlineTD}</pre>;
+    return (
+      <>
+        <pre data-testid="offline-td">{offlineTD}</pre>
+        <textarea aria-label="JSON source" value={offlineTD} onChange={(event) => updateOfflineTD(event.target.value)} />
+      </>
+    );
   },
 }));
 
 vi.mock("../components/TDViewer/TDViewer", () => ({
-  default: () => <div>TDViewer</div>,
+  default: () => {
+    const { parsedTD } = useContext(ediTDorContext);
+    return <div>TDViewer{parsedTD.title && <h1>{parsedTD.title}</h1>}</div>;
+  },
 }));
 
 vi.mock("../share", () => ({
   decompressSharedTd: vi.fn(),
 }));
 
-vi.mock("@column-resizer/react", () => ({
-  Container: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
-  Section: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
-  Bar: () => <div data-testid="resize-bar" />,
-}));
+vi.mock("@column-resizer/react", async () => {
+  const { forwardRef } = await import("react");
+  const Pane = forwardRef<HTMLDivElement, React.PropsWithChildren>(
+    ({ children }, ref) => <div ref={ref}>{children}</div>
+  );
+  return { Container: Pane, Section: Pane, Bar: Pane };
+});
 
 vi.mock("../components/Dialogs/ConvertTmDialog", async () => {
   const React = await import("react");
@@ -175,6 +181,165 @@ afterEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   window.history.replaceState({}, "", "/");
+});
+
+test("swaps the mounted panes on divider activation and keyboard clicks", () => {
+  render(<App />);
+
+  const editor = screen.getByTestId("offline-td");
+  const viewer = screen.getByText("TDViewer");
+  const swapButton = screen.getByRole("button", {
+    name: "Swap editor and viewer",
+  });
+  const divider = swapButton.parentElement!;
+
+  expect(divider.previousElementSibling).toContainElement(viewer);
+  expect(divider.nextElementSibling).toContainElement(editor);
+  expect(localStorage.getItem("editdor.paneOrder")).toBe("viewer-first");
+  fireEvent(divider, new CustomEvent("bar:click"));
+  expect(divider.previousElementSibling).toContainElement(editor);
+  expect(divider.nextElementSibling).toContainElement(viewer);
+  expect(localStorage.getItem("editdor.paneOrder")).toBe("editor-first");
+
+  fireEvent.click(swapButton, { detail: 0 });
+  expect(divider.previousElementSibling).toContainElement(viewer);
+  expect(divider.nextElementSibling).toContainElement(editor);
+});
+
+test("restores the saved pane order on mount", () => {
+  localStorage.setItem("editdor.paneOrder", "editor-first");
+  render(<App />);
+
+  const divider = screen.getByRole("button", {
+    name: "Swap editor and viewer",
+  }).parentElement;
+  expect(divider?.previousElementSibling).toContainElement(
+    screen.getByTestId("offline-td")
+  );
+});
+
+test("stays idle while the fallback file picker is open or canceled", async () => {
+  render(<App />);
+  const workspace = screen.getByRole("region", { name: "Workspace" });
+  const fileInput = document.getElementById("fileInput")!;
+  fireEvent.click(screen.getByRole("button", { name: /^open$/i }));
+  expect(workspace).toHaveAttribute("aria-busy", "false");
+
+  await act(async () => {
+    fireEvent(fileInput, new Event("cancel"));
+  });
+
+  expect(workspace).toHaveAttribute("aria-busy", "false");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("loads native selections only after the picker closes and reports unreadable files", async () => {
+  let finishRead = () => {};
+  const text = new Promise<string>((resolve) => {
+    finishRead = () => resolve('{"title":"Lamp"}');
+  });
+  const handles = [
+    { name: "missing.json", getFile: vi.fn().mockRejectedValue(new Error("Unavailable")) },
+    { name: "lamp.json", getFile: vi.fn().mockResolvedValue({
+      name: "lamp.json", text: () => text,
+    }) },
+  ];
+  let finishSelection = () => {};
+  const selection = new Promise<typeof handles>((resolve) => {
+    finishSelection = () => resolve(handles);
+  });
+  const picker = vi.fn().mockReturnValue(selection);
+  vi.stubGlobal("showOpenFilePicker", picker);
+  render(<App />);
+  const open = screen.getByRole("button", { name: /^open$/i });
+  const workspace = screen.getByRole("region", { name: "Workspace" });
+  fireEvent.click(open);
+  fireEvent.click(open);
+  expect(picker).toHaveBeenCalledTimes(1);
+  expect(workspace).toHaveAttribute("aria-busy", "false");
+  await act(async () => finishSelection());
+  expect(workspace).toHaveAttribute("aria-busy", "true");
+  await act(async () => finishRead());
+
+  expect(workspace).toHaveAttribute("aria-busy", "false");
+  expect(screen.getByRole("tab", { name: "lamp.json", selected: true })).toBeInTheDocument();
+  expect(picker).toHaveBeenCalledWith(expect.objectContaining({ multiple: true }));
+  expect(screen.queryByRole("tab", { name: "missing.json" })).not.toBeInTheDocument();
+  expect(screen.getByText("Could not read: missing.json")).toBeInTheDocument();
+});
+
+test("loads a native download only after the save picker closes", async () => {
+  let finishWrite = () => {};
+  const writing = new Promise<void>((resolve) => { finishWrite = resolve; });
+  const write = vi.fn().mockReturnValue(writing);
+  const fileHandle = {
+    createWritable: async () => ({ write, close: async () => {} }),
+  };
+  let finishSelection = () => {};
+  const selection = new Promise<typeof fileHandle>((resolve) => {
+    finishSelection = () => resolve(fileHandle);
+  });
+  const picker = vi.fn().mockReturnValue(selection);
+  vi.stubGlobal("showOpenFilePicker", vi.fn());
+  vi.stubGlobal("showSaveFilePicker", picker);
+  render(<App />);
+
+  const text = '{"title":"Lamp"}';
+  const workspace = screen.getByRole("region", { name: "Workspace" });
+  fireEvent.change(screen.getByRole("textbox", { name: "JSON source" }), {
+    target: { value: text },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Download" }));
+  expect(picker).toHaveBeenCalledOnce();
+  expect(workspace).toHaveAttribute("aria-busy", "false");
+  await act(async () => finishSelection());
+  expect(write).toHaveBeenCalledWith(text);
+  expect(workspace).toHaveAttribute("aria-busy", "true");
+  await act(async () => finishWrite());
+  expect(workspace).toHaveAttribute("aria-busy", "false");
+});
+
+test("opens multiple files and keeps the editor, viewer, and drafts scoped to the selected tab", async () => {
+  render(<App />);
+  const lampText = '{"title":"Lamp"}';
+  const sensorText = '{"title":"Sensor"}';
+  const upload = (...files: File[]) => {
+    fireEvent.click(screen.getByRole("button", { name: /^open$/i }));
+    fireEvent.change(document.getElementById("fileInput")!, { target: { files } });
+  };
+  upload(new File([lampText], "lamp.json"), new File([sensorText], "sensor.jsonld"));
+
+  const lamp = await screen.findByRole("tab", { name: "lamp.json", selected: true });
+  const sensor = screen.getByRole("tab", { name: "sensor.jsonld", selected: false });
+  const editor = screen.getByRole("textbox", { name: "JSON source" });
+  expect(editor).toHaveValue(lampText);
+  expect(screen.getByRole("heading", { name: "Lamp" })).toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: "Untitled" })).not.toBeInTheDocument();
+
+  fireEvent.keyDown(lamp, { key: "ArrowRight" });
+  expect(sensor).toHaveFocus();
+  expect(sensor).toHaveAttribute("aria-selected", "true");
+  expect(editor).toHaveValue(sensorText);
+  expect(screen.getByRole("heading", { name: "Sensor" })).toBeInTheDocument();
+
+  const invalidDraft = '{"title":"New sensor"';
+  fireEvent.change(editor, { target: { value: invalidDraft } });
+  upload(new File(['{"title":"Door"}'], "door.json"));
+  await screen.findByRole("heading", { name: "Door" });
+  fireEvent.click(lamp);
+  expect(editor).toHaveValue(lampText);
+  fireEvent.click(sensor);
+  expect(editor).toHaveValue(invalidDraft);
+  expect(screen.getByRole("heading", { name: "Sensor" })).toBeInTheDocument();
+  expect(sensor).toHaveAccessibleName("sensor.jsonld, unsaved changes");
+
+  vi.mocked(window.confirm).mockReturnValueOnce(false);
+  fireEvent.keyDown(sensor, { key: "Delete" });
+  expect(sensor).toBeInTheDocument();
+  fireEvent.keyDown(sensor, { key: "Delete" });
+  expect(sensor).not.toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: "door.json", selected: true })).toHaveFocus();
+  expect(screen.getByRole("heading", { name: "Door" })).toBeInTheDocument();
 });
 
 describe("App component URL bootstrapping logic", () => {

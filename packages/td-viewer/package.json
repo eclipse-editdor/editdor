@@ -1,6 +1,6 @@
 {
   "name": "@editdor/viewer",
-  "version": "0.1.1",
+  "version": "0.1.0",
   "description": "Read-only React viewer for Web of Things Thing Descriptions and Thing Models",
   "type": "module",
   "license": "EPL-2.0 OR W3C-20150513",

@@ -12,7 +12,7 @@
  ********************************************************************************/
 import React, { ReactNode, useReducer } from "react";
 
-import EdiTDorContext from "./ediTDorContext";
+import EdiTDorContext, { defaultContext } from "./ediTDorContext";
 import { editdorReducer } from "./editorReducers";
 
 export const UPDATE_OFFLINE_TD = "UPDATE_OFFLINE_TD";
@@ -33,10 +33,7 @@ interface IGlobalStateProps {
   children: ReactNode;
 }
 
-const GlobalState: React.FC<IGlobalStateProps> = ({ children }) => {
-  const [editdorState, dispatch] = useReducer<
-    React.Reducer<EditorState, Action>
-  >(editdorReducer, {
+const initialDocument: EditorState = {
     offlineTD: "",
     isModified: false,
     isValidJSON: false,
@@ -93,7 +90,110 @@ const GlobalState: React.FC<IGlobalStateProps> = ({ children }) => {
       nameRepository: "",
       dynamicValues: {},
     },
-  });
+};
+
+interface WorkspaceDocument {
+  id: number;
+  label?: string;
+  state: EditorState;
+}
+
+interface WorkspaceState {
+  documents: WorkspaceDocument[];
+  activeId: number;
+  nextId: number;
+}
+
+type WorkspaceAction =
+  | { type: "open"; files: OpenDocument[] }
+  | { type: "select" | "close"; id: number }
+  | { type: "edit"; id: number; action: Action };
+
+const initialWorkspace: WorkspaceState = {
+  documents: [{ id: 0, state: initialDocument }],
+  activeId: 0,
+  nextId: 1,
+};
+
+const pendingValidation = (text: string): IValidationMessage =>
+  text.trim()
+    ? { ...defaultContext.validationMessage, pending: true }
+    : defaultContext.validationMessage;
+
+const workspaceReducer = (state: WorkspaceState, action: WorkspaceAction): WorkspaceState => {
+  switch (action.type) {
+    case "open": {
+      if (!action.files.length) return state;
+      const opened = action.files.map((file, index) => {
+        const document = editdorReducer(initialDocument, {
+          type: UPDATE_OFFLINE_TD,
+          offlineTD: file.td,
+        });
+        return {
+          id: state.nextId + index,
+          label: file.fileName,
+          state: {
+            ...document,
+            isModified: false,
+            name: file.fileName,
+            fileHandle: file.fileHandle ?? file.fileName,
+            linkedTd: undefined,
+            validationMessage: pendingValidation(file.td),
+          },
+        };
+      });
+      return {
+        documents: [
+          ...state.documents.filter(({ label, state }) => label || state.offlineTD || state.isModified),
+          ...opened,
+        ],
+        activeId: state.nextId,
+        nextId: state.nextId + opened.length,
+      };
+    }
+    case "select":
+      return state.documents.some(({ id }) => id === action.id)
+        ? { ...state, activeId: action.id }
+        : state;
+    case "close": {
+      const index = state.documents.findIndex(({ id }) => id === action.id);
+      if (index === -1) return state;
+      const documents = state.documents.filter(({ id }) => id !== action.id);
+      if (!documents.length) {
+        return {
+          documents: [{ id: state.nextId, state: initialDocument }],
+          activeId: state.nextId,
+          nextId: state.nextId + 1,
+        };
+      }
+      return {
+        ...state,
+        documents,
+        activeId: state.activeId === action.id
+          ? documents[Math.min(index, documents.length - 1)].id
+          : state.activeId,
+      };
+    }
+    case "edit": {
+      const document = state.documents.find(({ id }) => id === action.id);
+      if (!document) return state;
+      const updated = editdorReducer(document.state, action.action);
+      const nextDocument = updated.offlineTD !== document.state.offlineTD
+        ? { ...updated, isModified: true, validationMessage: pendingValidation(updated.offlineTD) }
+        : updated;
+      return updated === document.state ? state : {
+        ...state,
+        documents: state.documents.map((entry) => entry === document ? { ...entry, state: nextDocument } : entry),
+      };
+    }
+  }
+};
+
+const GlobalState: React.FC<IGlobalStateProps> = ({ children }) => {
+  const [workspace, dispatchWorkspace] = useReducer(workspaceReducer, initialWorkspace);
+  const { activeId, documents } = workspace;
+  const editdorState = documents.find(({ id }) => id === activeId)!.state;
+  const dispatch = (action: Action) => dispatchWorkspace({ type: "edit", id: activeId, action });
 
   const updateOfflineTD = (offlineTD: string) => {
     dispatch({ type: UPDATE_OFFLINE_TD, offlineTD: offlineTD });
@@ -103,7 +203,7 @@ const GlobalState: React.FC<IGlobalStateProps> = ({ children }) => {
     dispatch({ type: UPDATE_IS_MODIFIED, isModified: isModified });
   };
 
-  const setFileHandle = (fileHandle: string | null) => {
+  const setFileHandle = (fileHandle: EditorState["fileHandle"]) => {
     dispatch({ type: SET_FILE_HANDLE, fileHandle: fileHandle });
   };
 
@@ -180,6 +280,16 @@ const GlobalState: React.FC<IGlobalStateProps> = ({ children }) => {
   return (
     <EdiTDorContext.Provider
       value={{
+        activeDocumentId: activeId,
+        documentTabs: documents.map(({ id, label, state }) => ({
+          id,
+          label: label ?? (state.name || (typeof state.parsedTD?.title === "string" && state.parsedTD.title) || "Untitled"),
+          isModified: state.isModified,
+        })),
+        hasOpenContent: documents.some(({ state }) => state.isModified || Boolean(state.offlineTD.trim())),
+        openDocuments: (files) => dispatchWorkspace({ type: "open", files }),
+        selectDocument: (id) => dispatchWorkspace({ type: "select", id }),
+        closeDocument: (id) => dispatchWorkspace({ type: "close", id }),
         offlineTD: editdorState.offlineTD,
         isModified: editdorState.isModified,
         isValidJSON: editdorState.isValidJSON,

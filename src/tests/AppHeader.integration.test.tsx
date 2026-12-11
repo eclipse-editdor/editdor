@@ -22,7 +22,7 @@ import {
 } from "./constants";
 
 vi.mock("../services/fileTdService", () => ({
-  readFromFile: vi.fn(),
+  readFromFiles: vi.fn(),
   saveToFile: vi.fn(),
 }));
 
@@ -129,13 +129,16 @@ vi.mock("../components/Dialogs/SendTDDialog", async () => {
   return { default: MockSendTDDialog };
 });
 
-const mockedReadFromFile = vi.mocked(fileTdService.readFromFile);
+const mockedReadFromFiles = vi.mocked(fileTdService.readFromFiles);
 const mockedSaveToFile = vi.mocked(fileTdService.saveToFile);
 
 const defaultJsonIndentation = 2 as const;
 const noopJsonIndentationChange = () => undefined;
 
-const renderWithContext = (contextOverrides: Partial<IEdiTDorContext> = {}) => {
+const renderWithContext = (
+  contextOverrides: Partial<IEdiTDorContext> = {},
+  getEditorText?: () => string
+) => {
   const contextValue = createContextValue(contextOverrides);
 
   const view = render(
@@ -143,6 +146,8 @@ const renderWithContext = (contextOverrides: Partial<IEdiTDorContext> = {}) => {
       <AppHeader
         jsonIndentation={defaultJsonIndentation}
         onJsonIndentationChange={noopJsonIndentationChange}
+        onFileLoadingChange={() => undefined}
+        getEditorText={getEditorText}
       />
     </ediTDorContext.Provider>
   );
@@ -156,7 +161,7 @@ const renderWithContext = (contextOverrides: Partial<IEdiTDorContext> = {}) => {
 describe("Integration test on rendering elements, actions and errors", () => {
   beforeEach(() => {
     localStorage.clear();
-    mockedReadFromFile.mockReset();
+    mockedReadFromFiles.mockReset();
     mockedSaveToFile.mockReset();
 
     const modalRoot = document.createElement("div");
@@ -182,6 +187,34 @@ describe("Integration test on rendering elements, actions and errors", () => {
     document.getElementById("modal-root")?.remove();
   });
 
+  test.each([
+    { offlineTD: "", warns: false },
+    { offlineTD: " \n\t", warns: false },
+    { offlineTD: "{", warns: true },
+  ])(
+    "requests a page-close warning: $warns for $offlineTD",
+    ({ offlineTD, warns }) => {
+      const { unmount } = renderWithContext({ offlineTD });
+      const beforeUnload = () => new Event("beforeunload", { cancelable: true });
+
+      expect(window.dispatchEvent(beforeUnload())).toBe(!warns);
+
+      unmount();
+      expect(window.dispatchEvent(beforeUnload())).toBe(true);
+    }
+  );
+
+  test("uses live editor text when it differs from the last valid document", () => {
+    let editorText = "{";
+    renderWithContext({ offlineTD: "{}" }, () => editorText);
+    const beforeUnload = () => new Event("beforeunload", { cancelable: true });
+
+    expect(window.dispatchEvent(beforeUnload())).toBe(false);
+
+    editorText = "";
+    expect(window.dispatchEvent(beforeUnload())).toBe(true);
+  });
+
   test("on startup it renders the header and primary actions", () => {
     renderWithContext();
 
@@ -191,7 +224,7 @@ describe("Integration test on rendering elements, actions and errors", () => {
       screen.getByRole("button", { name: /send td/i })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /contribute to catalog/i })
+      screen.getByRole("button", { name: /^contribute$/i })
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /^share$/i })
@@ -215,7 +248,7 @@ describe("Integration test on rendering elements, actions and errors", () => {
       screen.getByRole("button", { name: /send td/i })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /contribute to catalog/i })
+      screen.getByRole("button", { name: /^contribute$/i })
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /^share$/i })
@@ -259,7 +292,7 @@ describe("Integration test on rendering elements, actions and errors", () => {
   });
 
   test("shows the share dialog when Share is clicked", () => {
-    renderWithContext();
+    renderWithContext({ offlineTD: THING_DESCRIPTION_LAMP_V_STRING });
 
     fireEvent.click(screen.getByRole("button", { name: /^share$/i }));
 
@@ -287,18 +320,22 @@ describe("Integration test on rendering elements, actions and errors", () => {
     expect(screen.getByDisplayValue("/foo/bar")).toBeInTheDocument();
   });
 
-  test("shows an error when Send TD is clicked without a TD loaded", () => {
-    renderWithContext({
-      offlineTD: "",
-      parsedTD: {},
-    });
+  test.each(["", " \n\t"])(
+    "disables document actions for blank text (%j)",
+    (offlineTD) => {
+      renderWithContext({ offlineTD, parsedTD: { "@type": "tm:ThingModel" } });
 
-    fireEvent.click(screen.getByRole("button", { name: /send td/i }));
+      for (const name of ["Send TD", "Contribute", "Share", "To TD", "Download"]) {
+        expect(screen.getByRole("button", { name })).toBeDisabled();
+      }
+      for (const name of ["Open", "Create", "Settings"]) {
+        expect(screen.getByRole("button", { name })).toBeEnabled();
+      }
 
-    expect(
-      screen.getByText(/no thing description available to send/i)
-    ).toBeInTheDocument();
-  });
+      fireEvent.keyDown(document, { key: "s", ctrlKey: true, metaKey: true });
+      expect(mockedSaveToFile).not.toHaveBeenCalled();
+    }
+  );
 
   test("shows an error when Send TD is clicked without a configured southbound URL", () => {
     renderWithContext({
@@ -328,21 +365,6 @@ describe("Integration test on rendering elements, actions and errors", () => {
     ).toBeInTheDocument();
   });
 
-  test("shows an error when Contribute to Catalog is clicked without a loaded TM", () => {
-    renderWithContext({
-      offlineTD: "",
-      parsedTD: {},
-    });
-
-    fireEvent.click(
-      screen.getByRole("button", { name: /contribute to catalog/i })
-    );
-
-    expect(
-      screen.getByText(/please first load a thing model to be validated/i)
-    ).toBeInTheDocument();
-  });
-
   test("shows an error when Contribute to Catalog is clicked for a non-TM document", () => {
     renderWithContext({
       offlineTD: THING_DESCRIPTION_LAMP_V_STRING,
@@ -350,7 +372,7 @@ describe("Integration test on rendering elements, actions and errors", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: /contribute to catalog/i })
+      screen.getByRole("button", { name: /^contribute$/i })
     );
 
     expect(
@@ -402,7 +424,7 @@ describe("Integration test on rendering elements, actions and errors", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: /contribute to catalog/i })
+      screen.getByRole("button", { name: /^contribute$/i })
     );
 
     expect(
@@ -411,11 +433,10 @@ describe("Integration test on rendering elements, actions and errors", () => {
   });
 
   test("opens the Convert TM dialog when To TD is clicked", () => {
+    const thingModel = { ...THING_DESCRIPTION_LAMP_JSON, "@type": "tm:ThingModel" };
     renderWithContext({
-      parsedTD: {
-        ...THING_DESCRIPTION_LAMP_JSON,
-        "@type": "tm:ThingModel",
-      },
+      offlineTD: JSON.stringify(thingModel),
+      parsedTD: thingModel,
     });
 
     fireEvent.click(screen.getByRole("button", { name: /to td/i }));
@@ -423,48 +444,18 @@ describe("Integration test on rendering elements, actions and errors", () => {
     expect(screen.getByText("Convert TM Dialog")).toBeInTheDocument();
   });
 
-  test("opens a TD from file and updates context state", async () => {
-    mockedReadFromFile.mockResolvedValue({
-      td: THING_DESCRIPTION_LAMP_V_STRING,
-      fileName: "lamp.jsonld",
-      fileHandle: "mock-handle",
-    });
-
-    const { contextValue } = renderWithContext({
-      isModified: false,
-    });
-
+  test("opens a batch without asking to discard the current document", async () => {
+    const files = [
+      { td: THING_DESCRIPTION_LAMP_V_STRING, fileName: "lamp.jsonld" },
+      { td: '{"title":"Sensor"}', fileName: "sensor.json" },
+    ];
+    mockedReadFromFiles.mockResolvedValue({ files, failedNames: [] });
+    const { contextValue } = renderWithContext({ isModified: true });
     fireEvent.click(screen.getByRole("button", { name: /open/i }));
 
-    await waitFor(() => {
-      expect(mockedReadFromFile).toHaveBeenCalled();
-    });
-
-    expect(contextValue.updateOfflineTD).toHaveBeenCalledWith(
-      THING_DESCRIPTION_LAMP_V_STRING
-    );
-    expect(contextValue.updateIsModified).toHaveBeenCalledWith(false);
-    expect(contextValue.setFileHandle).toHaveBeenCalledWith("mock-handle");
-  });
-
-  test("asks for confirmation before opening a new file when the TD is modified", async () => {
-    mockedReadFromFile.mockResolvedValue({
-      td: THING_DESCRIPTION_LAMP_V_STRING,
-      fileName: "lamp.jsonld",
-      fileHandle: "mock-handle",
-    });
-
-    renderWithContext({
-      isModified: true,
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /open/i }));
-
-    await waitFor(() => {
-      expect(window.confirm).toHaveBeenCalledWith(
-        "Discard changes? All changes you made to your TD will be lost."
-      );
-    });
+    await waitFor(() => expect(contextValue.openDocuments).toHaveBeenCalledWith(files));
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(contextValue.updateOfflineTD).not.toHaveBeenCalled();
   });
 
   test("saves the current TD when Download is clicked", async () => {
@@ -482,7 +473,8 @@ describe("Integration test on rendering elements, actions and errors", () => {
       expect(mockedSaveToFile).toHaveBeenCalledWith(
         "lamp",
         undefined,
-        THING_DESCRIPTION_LAMP_V_STRING
+        THING_DESCRIPTION_LAMP_V_STRING,
+        expect.any(Function)
       );
     });
 
