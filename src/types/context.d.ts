@@ -1,5 +1,23 @@
 declare global {
+  interface OpenDocument {
+    td: string;
+    fileName: string;
+    fileHandle?: FileSystemFileHandle;
+  }
+
+  interface DocumentTab {
+    id: number;
+    label: string;
+    isModified: boolean;
+  }
+
   declare interface IEdiTDorContext {
+    activeDocumentId: number;
+    documentTabs: DocumentTab[];
+    hasOpenContent: boolean;
+    openDocuments: (files: OpenDocument[]) => void;
+    selectDocument: (id: number) => void;
+    closeDocument: (id: number) => void;
     // offlineTD: Saving or displaying the TD as JSON For storage, sharing, or exporting Primary source of truth for the TD
     offlineTD: string;
     isValidJSON: boolean;
@@ -7,7 +25,7 @@ declare global {
     parsedTD: IThingDescription;
     isModified: boolean;
     name: string;
-    fileHandle: string | null;
+    fileHandle: string | FileSystemFileHandle | null;
     linkedTd: Record<string, any> | undefined;
     validationMessage: IValidationMessage;
 
@@ -17,7 +35,7 @@ declare global {
     // Callback functions
     updateOfflineTD: (td: string) => void;
     updateIsModified: (isModified: boolean) => void;
-    setFileHandle: (handle: string | null) => void;
+    setFileHandle: (handle: EditorState["fileHandle"]) => void;
     removeForm: (
       level: string,
       interactionName: string,
@@ -41,6 +59,7 @@ declare global {
   }
 
   interface IValidationMessage {
+    pending?: boolean;
     report: {
       json: null | "passed" | "failed" | "warning";
       schema: null | "passed" | "failed" | "warning";
@@ -94,6 +113,12 @@ declare global {
 
   type EditorState = Omit<
     IEdiTDorContext,
+    | "activeDocumentId"
+    | "documentTabs"
+    | "hasOpenContent"
+    | "openDocuments"
+    | "selectDocument"
+    | "closeDocument"
     | "updateOfflineTD"
     | "updateIsModified"
     | "setFileHandle"

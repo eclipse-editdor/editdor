@@ -11,12 +11,21 @@
  * SPDX-License-Identifier: EPL-2.0 OR W3C-20150513
  ********************************************************************************/
 import React, { useContext, useState } from "react";
-import { ChevronUp, Trash2 } from "react-feather";
+import { ChevronUp, Play, Trash2 } from "react-feather";
 import ediTDorContext from "../../../context/ediTDorContext";
 import { formConfigurations } from "../../../services/form";
 import type { ServientCallback, IFormProps, OpKeys } from "../../../types/form";
 import { getLocalStorage } from "../../../services/localStorage";
 import { ReadOnlyViewerContext } from "../viewerMode";
+import {
+  badge,
+  focusRing,
+  getOpTone,
+  iconButton,
+  press,
+  rowAddress,
+  toneClasses,
+} from "../viewerStyles";
 
 interface IFormDetailsProps {
   operationType: OpKeys;
@@ -46,15 +55,9 @@ const FormDetails: React.FC<IFormDetailsProps> = ({
     return <></>;
   }
 
-  const label = (
-    <div className="flex h-8 min-w-20 justify-center place-self-center rounded-md bg-white">
-      <div
-        className={`text-form${fc.color} place-self-center px-4 text-center`}
-      >
-        {fc.title}
-      </div>
-    </div>
-  );
+  const badgeClasses = `${badge} ${toneClasses[getOpTone(operationType)]}`;
+  const responseClasses =
+    "overflow-auto border-t border-tdv-line px-3 py-2 font-mono text-xs";
 
   const handleCallInteractionFunction = async () => {
     if (!interactionFunction) {
@@ -106,33 +109,50 @@ const FormDetails: React.FC<IFormDetailsProps> = ({
   };
 
   return (
-    <>
-      <div
-        className={`flex min-h-12 w-full items-stretch bg-opacity-75 bg-form${fc.color} mt-2 ${isLoading || val !== null || err != null || showWriteInput ? "rounded-t-md" : "rounded-md"} border-2 pl-4 border-form${fc.color}`}
-      >
-        {canInteract && (
-          <button onClick={handleCallInteractionFunction}>{label}</button>
+    <div className="border-tdv-line bg-tdv-panel overflow-hidden rounded-lg border">
+      <div className="flex min-h-10 items-center gap-3 py-1.5 pl-2 pr-1.5">
+        {canInteract ? (
+          <button
+            type="button"
+            title="Send request"
+            className={`${badgeClasses} hover-fine:[filter:brightness(1.25)] ${press} ${focusRing}`}
+            onClick={handleCallInteractionFunction}
+          >
+            <Play size={9} fill="currentColor" aria-hidden="true" />
+            {fc.title}
+          </button>
+        ) : (
+          <span className={badgeClasses}>{fc.title}</span>
         )}
-        {!canInteract && <div className="flex">{label}</div>}
 
-        <div className="td-viewer-accent-text flex-grow place-self-center overflow-hidden pl-3 text-base text-white">
-          {form.href}
-        </div>
+        <code className={rowAddress}>{form.href}</code>
+
+        {form.contentType && (
+          <span className="text-tdv-muted max-w-[40%] shrink-0 truncate text-xs">
+            {form.contentType}
+          </span>
+        )}
 
         {(err !== null || val !== null) && (
           <button
-            className={`flex min-w-10 items-center justify-center border-r-2 border-form${fc.color} bg-form${fc.color}`}
+            type="button"
+            aria-label="Hide response"
+            title="Hide response"
+            className={iconButton}
             onClick={() => {
               setErr(null);
               setVal(null);
             }}
           >
-            <ChevronUp size={16} color="white" />
+            <ChevronUp size={15} />
           </button>
         )}
         {!readOnly && (
           <button
-            className={`flex min-w-10 items-center justify-center bg-form${fc.color}`}
+            type="button"
+            aria-label="Delete form"
+            title="Delete form"
+            className={`${iconButton} hover-fine:text-tdv-danger`}
             onClick={() =>
               context.removeForm(
                 fc.level,
@@ -142,40 +162,36 @@ const FormDetails: React.FC<IFormDetailsProps> = ({
               )
             }
           >
-            <Trash2 size={16} color="white" />
+            <Trash2 size={15} />
           </button>
         )}
       </div>
 
       {showWriteInput && (
-        <form onSubmit={handleFormSubmit}>
+        <form onSubmit={handleFormSubmit} className="border-tdv-line border-t">
           <input
             type="text"
             placeholder="Input a value and hit write..."
             value={writeContent}
             onChange={(e) => setWriteContent(e.target.value)}
-            className={`flex w-full overflow-auto bg-white px-4 py-2 ${val !== null || err != null ? "border-b-2 border-gray-300" : "rounded-b-md"}`}
+            className="text-tdv-text placeholder:text-tdv-input-placeholder w-full bg-transparent px-3 py-2 font-mono text-sm focus:outline-none"
           />
         </form>
       )}
 
       {/* error or value that the interaction function returned */}
       {isLoading !== false && (
-        <pre className="flex overflow-auto rounded-b-md bg-white">
-          <div className={`p-4 text-black`}>Waiting for a response...</div>
+        <pre className={`${responseClasses} text-tdv-muted`}>
+          Waiting for a response...
         </pre>
       )}
       {err !== null && (
-        <pre className="flex overflow-auto rounded-b-md bg-white">
-          <div className={`text-formRed p-4`}>Error: {err}</div>
-        </pre>
+        <pre className={`${responseClasses} text-tdv-danger`}>Error: {err}</pre>
       )}
       {val !== null && (
-        <pre className="flex overflow-auto rounded-b-md bg-white">
-          <div className={`p-4 text-black`}>{val}</div>
-        </pre>
+        <pre className={`${responseClasses} text-tdv-text`}>{val}</pre>
       )}
-    </>
+    </div>
   );
 };
 export default FormDetails;

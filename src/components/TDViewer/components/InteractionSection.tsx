@@ -16,27 +16,32 @@ import ediTDorContext from "../../../context/ediTDorContext";
 import AddActionDialog from "../../Dialogs/AddActionDialog";
 import AddEventDialog from "../../Dialogs/AddEventDialog";
 import { AddPropertyDialog } from "../../Dialogs/AddPropertyDialog";
-import InfoIconWrapper from "../../base/InfoIconWrapper";
 import { tooltipMapper } from "../../../utils/TooltipMapper";
 import Action from "./Action";
 import Event from "./Event";
 import Property from "./Property";
 import SearchBar from "./SearchBar";
+import SectionHeader from "./SectionHeader";
 import EditProperties from "./EditProperties";
 import BaseTable from "../base/BaseTable";
 import DialogTemplate from "./../../Dialogs/DialogTemplate";
 import Editor from "@monaco-editor/react";
 import { readPropertyWithServient } from "../../../services/form";
 import { extractIndexFromId, formatText } from "../../../utils/strings";
-import BaseButton from "../base/BaseButton";
+import {
+  iconButton,
+  panel,
+  secondaryButton,
+  segmented,
+  segmentedItem,
+} from "../viewerStyles";
 import type {
   FormElementBase,
   ThingDescription,
 } from "wot-thing-description-types";
 import { getLocalStorage } from "../../../services/localStorage";
-import ErrorDialog from "../../Dialogs/ErrorDialog";
 import { readAllReadablePropertyForms } from "../../../services/thingsApiService";
-import { AlertTriangle } from "react-feather";
+import { AlertTriangle, Plus } from "react-feather";
 import { getErrorSummary } from "../../../utils/arrays";
 import { copyAffordance } from "../../../utils/copyAffordance";
 import type { IInteractionAffordance } from "../../../types/form";
@@ -98,13 +103,7 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
     state: "viewProperty",
     title: "Edit Property",
   }); // State to manage editor content
-  const [errorDisplay, setErrorDisplay] = useState<{
-    state: boolean;
-    message: string;
-  }>({
-    state: false,
-    message: "",
-  });
+  const [editorError, setEditorError] = useState("");
 
   const [propertyResponseMap, setPropertyResponseMap] = useState<
     Record<string, { value: string; error: string }>
@@ -115,9 +114,8 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
     useState<ICopiedAffordanceTarget | null>(null);
 
   const interaction = props.interaction.toLowerCase() as InteractionKey;
-
-  const updateFilter = (event: React.ChangeEvent<HTMLInputElement>) =>
-    setFilter(event.target.value);
+  const query = filter.trim().toLowerCase();
+  const total = Object.keys((td as any)[interaction] ?? {}).length;
 
   const isBaseModbus: boolean =
     !!td.base?.includes("modbus://") || !!td.base?.includes("modbus+tcp");
@@ -168,7 +166,13 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
       });
     }
     keys
-      .filter((k) => k.toLowerCase().includes(filter.toLowerCase()))
+      .filter(
+        (k) =>
+          k.toLowerCase().includes(query) ||
+          String(source[k]?.title ?? "")
+            .toLowerCase()
+            .includes(query)
+      )
       .forEach((k) => {
         filtered[k] = source[k];
       });
@@ -216,37 +220,26 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
   };
 
   const sortedIcon = () => {
-    if (sortOrder === SORT_ASC) {
-      return (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M11 5h10M11 9h7M11 13h4M3 17l3 3 3-3M6 18V4" />
-        </svg>
-      );
-    }
-
     return (
       <svg
         xmlns="http://www.w3.org/2000/svg"
-        width="24"
-        height="24"
+        width="16"
+        height="16"
         viewBox="0 0 24 24"
-        fill="currentColor"
+        fill="none"
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
+        aria-hidden="true"
       >
-        <path d="M11 5h4M11 9h7M11 13h10M3 17l3 3 3-3M6 18V4" />
+        <path
+          d={
+            sortOrder === SORT_ASC
+              ? "M11 5h10M11 9h7M11 13h4M3 17l3 3 3-3M6 18V4"
+              : "M11 5h4M11 9h7M11 13h10M3 17l3 3 3-3M6 18V4"
+          }
+        />
       </svg>
     );
   };
@@ -280,29 +273,34 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
     }
   };
 
-  const handleTestAllProperties = async () => {
+  const getReadablePropertyRows = (keys: string[]) =>
+    keys.flatMap((propName) => {
+      const property = td.properties?.[propName];
+      return (property?.forms ?? []).flatMap((form, index) => {
+        const readable = Array.isArray(form.op)
+          ? form.op.includes("readproperty")
+          : form.op === "readproperty" ||
+            (form.op === undefined && !property?.writeOnly);
+        return readable
+          ? [
+              {
+                ...form,
+                id: `${propName} - ${index}`,
+                propName,
+                description: property?.description ?? "",
+              },
+            ]
+          : [];
+      });
+    });
+
+  const handleTestAllProperties = async (
+    readableItems: ReturnType<typeof getReadablePropertyRows>
+  ) => {
     if (interaction !== "properties" || modeView !== "table") return;
     setIsTestingAll(true);
     let resMap: Record<string, { value: string; error: string }> = {};
     try {
-      const filteredInteractions = applyFilter();
-      const items = Object.keys(filteredInteractions).flatMap((key) => {
-        const forms = filteredInteractions[key].forms || [];
-        return forms.map((form: FormElementBase, index: number) => ({
-          id: `${key} - ${index}`,
-          propName: key,
-          ...form,
-        }));
-      });
-      const readableItems = items.filter((form: any) =>
-        Array.isArray(form.op)
-          ? form.op.includes("readproperty")
-          : form.op === "readproperty"
-      );
-      if (readableItems.length === 0) {
-        setIsTestingAll(false);
-        return;
-      }
       const tdSource =
         Object.keys(northboundConnection.northboundTd).length > 0 &&
         isBaseModbus
@@ -372,6 +370,7 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
   };
 
   const handleDialogClose = () => {
+    setEditorError("");
     setEditorContent({
       editorState: "",
       propName: "",
@@ -383,7 +382,17 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
   };
 
   const handleDialogSubmit = () => {
-    let value = JSON.parse(editorContent.editorState);
+    let value;
+    try {
+      value = JSON.parse(editorContent.editorState);
+    } catch (error) {
+      setEditorError(
+        error instanceof SyntaxError
+          ? `Invalid JSON: ${error.message}`
+          : "Invalid JSON."
+      );
+      return;
+    }
     const targetContainer: any = (td as any)[interaction];
     if (!targetContainer) return handleDialogClose();
     if (editorContent.state === "viewProperty") {
@@ -396,16 +405,7 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
     }
 
     context.updateOfflineTD(JSON.stringify(td, null, 2));
-
-    setIsDialogOpen(false);
-
-    setEditorContent({
-      editorState: "",
-      propName: "",
-      formsIndex: 0,
-      state: "viewProperty",
-      title: "Edit Property",
-    });
+    handleDialogClose();
   };
 
   const handleCopyAffordance = (
@@ -431,12 +431,13 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
   const buildChildren = () => {
     const filteredInteractions = applyFilter();
 
-    if (td.properties && interaction === "properties") {
+    if (interaction === "properties") {
       if (modeView === "list") {
         return Object.keys(filteredInteractions).map((key, index) => (
           <Property
             prop={(filteredInteractions as any)[key]}
             propName={key}
+            query={query}
             copiedToken={
               copiedAffordance?.section === "properties" &&
               copiedAffordance.name === key
@@ -457,60 +458,27 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
         ));
       }
 
-      const headers: { key: string; text: string }[] = Object.keys(
-        filteredInteractions
-      ).length
-        ? [
-            ...["id", "description", "propName", "editForm", "previewValue"],
-            ...[
-              ...new Set(
-                Object.keys(filteredInteractions).flatMap((key) => {
-                  const forms = (filteredInteractions as any)[key].forms || [];
-                  return forms.flatMap((form: FormElementBase) =>
-                    Object.keys(form)
-                  );
-                })
-              ),
-            ],
-          ].map((key) => ({
-            key,
-            text: formatText(key),
-          }))
-        : [];
-
-      const items = Object.keys(filteredInteractions).flatMap((key) => {
-        const forms = (filteredInteractions as any)[key].forms || [];
-        return forms.map((form: FormElementBase, index: number) => ({
-          id: `${key} - ${index}`,
-          description: (filteredInteractions as any)[key].description ?? "",
-          propName: key,
-          ...form,
-        }));
-      });
-
-      let filteredItems = items.filter((form: FormElementBase) => {
-        if (Array.isArray(form.op)) {
-          return form.op.includes("readproperty");
-        }
-        return form.op === "readproperty";
-      });
-
-      let filteredHeaders = headers
-        .filter((header) => header.key !== "op")
-        .filter((header) => header.key !== "id")
-        .filter((header) => header.key !== "description");
-
-      if (isBaseModbus) {
-        filteredHeaders = filteredHeaders.filter(
-          (header) => header.key !== "href"
-        );
-      }
+      const items = getReadablePropertyRows(Object.keys(filteredInteractions));
+      const headers = [
+        ...new Set([
+          "propName",
+          "editForm",
+          "previewValue",
+          ...items.flatMap((item) => Object.keys(item)),
+        ]),
+      ]
+        .filter(
+          (key) =>
+            !["op", "id", "description"].includes(key) &&
+            !(isBaseModbus && key === "href")
+        )
+        .map((key) => ({ key, text: formatText(key) }));
 
       return (
         <>
           <BaseTable
-            headers={filteredHeaders}
-            items={filteredItems}
+            headers={headers}
+            items={items}
             itemsPerPage={10}
             orderBy=""
             order="asc"
@@ -519,10 +487,22 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
             onSendRequestClick={handleOnClickSendRequest}
             baseUrl={td.base ?? ""}
             requestResults={propertyResponseMap}
+            placeholder="No readable property forms"
           />
+          <div className="mt-3 flex justify-start">
+            <button
+              type="button"
+              onClick={() => handleTestAllProperties(items)}
+              disabled={isTestingAll || items.length === 0}
+              aria-busy={isTestingAll}
+              className={`${secondaryButton} min-w-36 justify-center`}
+            >
+              {isTestingAll ? "Testing..." : "Preview All Values"}
+            </button>
+          </div>
           {summary.errorCount > 0 && (
-            <div className="mt-4 rounded-md bg-red-100 p-3 text-red-700">
-              <p className="font-bold">
+            <div className="mt-4 rounded-lg bg-tdv-danger-soft p-3 text-sm text-tdv-text">
+              <p className="font-medium text-tdv-danger">
                 Found {summary.errorCount} error
                 {summary.errorCount > 1 ? "s" : ""}
               </p>
@@ -541,6 +521,7 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
         <Action
           action={(filteredInteractions as any)[key]}
           actionName={key}
+          query={query}
           copiedToken={
             copiedAffordance?.section === "actions" &&
             copiedAffordance.name === key
@@ -565,6 +546,7 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
         <Event
           event={(filteredInteractions as any)[key]}
           eventName={key}
+          query={query}
           copiedToken={
             copiedAffordance?.section === "events" &&
             copiedAffordance.name === key
@@ -607,92 +589,69 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
   }
 
   const childrenContent = buildChildren();
+  const isTable = interaction === "properties" && modeView === "table";
+
+  if (readOnly && total === 0) {
+    return null;
+  }
 
   return (
     <>
-      <div className="td-viewer-interaction-header flex items-end justify-start pb-4 pt-8">
-        <div
-          className={`flex ${props.customBreakpoints === 2 ? "flex-col" : "flex-grow"}`}
-        >
-          <InfoIconWrapper
-            tooltip={tooltipMapper[interaction]}
-            id={interaction}
-          >
-            <h2 className="flex-grow pr-1 text-2xl text-white">
-              {props.interaction}
-            </h2>
-          </InfoIconWrapper>
-          <div>
-            {!readOnly && interaction === "properties" && (
-              <BaseButton
-                onClick={() => setModeView("list")}
-                variant="primary"
-                type="button"
-                className="h-9"
-              >
-                List
-              </BaseButton>
-            )}
-            {!readOnly && interaction === "properties" && (
-              <BaseButton
-                onClick={() => setModeView("table")}
-                variant="primary"
-                type="button"
-                className="ml-2 h-9"
-              >
-                Table
-              </BaseButton>
-            )}
+      <SectionHeader
+        title={props.interaction}
+        tooltip={tooltipMapper[interaction]}
+        id={interaction}
+        count={total}
+      >
+        {!readOnly && interaction === "properties" && (
+          <div className={segmented}>
+            <button
+              type="button"
+              className={segmentedItem}
+              aria-pressed={modeView === "list"}
+              onClick={() => setModeView("list")}
+            >
+              List
+            </button>
+            <button
+              type="button"
+              className={segmentedItem}
+              aria-pressed={modeView === "table"}
+              onClick={() => setModeView("table")}
+            >
+              Table
+            </button>
           </div>
-        </div>
-        <div className="td-viewer-interaction-controls contents">
-          <SearchBar
-            onKeyUp={(e: React.ChangeEvent<HTMLInputElement>) =>
-              updateFilter(e)
-            }
-            placeholder={`Search ${props.interaction}`}
-            ariaLabel={`Search through all ${props.interaction}`}
-          />
-          <div className="w-2"></div>
-          <BaseButton
-            onClick={() => sortKeysInObject(interaction)}
-            aria-label={readOnly ? `Sort ${props.interaction}` : undefined}
-            variant="primary"
-            type="button"
-            className="td-viewer-accent-button h-9"
-          >
-            {sortedIcon()}
-          </BaseButton>
-        </div>
+        )}
+        <SearchBar
+          value={filter}
+          onChange={setFilter}
+          placeholder={`Search ${props.interaction}`}
+          ariaLabel={`Search through all ${props.interaction}`}
+        />
+        <button
+          type="button"
+          onClick={() => sortKeysInObject(interaction)}
+          aria-label={`Sort ${props.interaction}`}
+          title={`Sort ${props.interaction}`}
+          className={iconButton}
+        >
+          {sortedIcon()}
+        </button>
         {!readOnly && (
           <>
-            <div className="w-2"></div>
-            <BaseButton
-              onClick={handleOpenCreatePropertyDialog}
-              variant="primary"
+            <button
               type="button"
-              className="h-9"
+              onClick={handleOpenCreatePropertyDialog}
+              className={secondaryButton}
             >
+              <Plus size={14} aria-hidden="true" />
               Add
-            </BaseButton>
+            </button>
             {addInteractionDialog}
           </>
         )}
-        {interaction === "properties" && modeView === "table" && (
-          <>
-            <div className="w-2"></div>
-            <BaseButton
-              onClick={handleTestAllProperties}
-              variant="primary"
-              type="button"
-              disabled={isTestingAll}
-              className="h-9"
-            >
-              {isTestingAll ? "Testing..." : "Preview All Values"}
-            </BaseButton>
-          </>
-        )}
-      </div>
+      </SectionHeader>
 
       {!readOnly && interaction === "properties" && hasModbusProperties(td) && (
         <EditProperties
@@ -702,8 +661,17 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
       )}
 
       {childrenContent && (
-        <div className="rounded-lg bg-gray-600 px-4 pb-4 pt-4">
-          {childrenContent ? childrenContent : <div className="px-6">{}</div>}
+        <div
+          className={`${panel} ${isTable ? "p-4" : "divide-y divide-tdv-line"}`}
+        >
+          {childrenContent}
+          {Array.isArray(childrenContent) && childrenContent.length === 0 && (
+            <p className="px-4 py-6 text-center text-sm text-tdv-muted">
+              {total === 0
+                ? `No ${interaction} yet`
+                : `No ${interaction} match “${filter.trim()}”`}
+            </p>
+          )}
         </div>
       )}
 
@@ -716,16 +684,25 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
           onHandleEventRightButton={handleDialogSubmit}
           rightButton="Save"
         >
+          {editorError && (
+            <p
+              role="alert"
+              className="mb-2 break-words rounded-md bg-tdv-danger-soft p-2 text-sm text-tdv-danger"
+            >
+              {editorError}
+            </p>
+          )}
           <Editor
             height="400px"
             defaultLanguage="json"
             value={editorContent.editorState}
-            onChange={(value) =>
+            onChange={(value) => {
+              setEditorError("");
               setEditorContent({
                 ...editorContent,
                 editorState: value || "",
-              })
-            } // Update editor content
+              });
+            }}
             options={{
               minimap: { enabled: false },
               fontSize: 14,
@@ -733,13 +710,6 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
             theme="vs-dark"
           />
         </DialogTemplate>
-      )}
-      {!readOnly && (
-        <ErrorDialog
-          isOpen={errorDisplay.state}
-          onClose={() => setErrorDisplay({ state: false, message: "" })}
-          errorMessage={errorDisplay.message}
-        />
       )}
     </>
   );

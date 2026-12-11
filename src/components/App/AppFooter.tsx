@@ -32,19 +32,19 @@ const AppFooter: React.FC = (props) => {
 
   return (
     <>
-      <footer className="flex h-10 flex-col justify-center bg-blue-500 text-white">
-        <div className="flex items-center px-2">
-          <div className="hidden grow items-center gap-2 md:flex">
+      <footer className="flex min-h-8 shrink-0 flex-col justify-center bg-blue-500 text-xs text-white">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1">
+          <div className="hidden min-w-0 grow flex-wrap items-center gap-x-1.5 md:flex">
             <div>Properties: {propertiesCount}</div>
             <div>| Actions: {actionsCount}</div>
             <div>| Events: {eventsCount}</div>
             <div>| Size: {megaBytes}</div>
-            <div>
+            <div className="min-w-0 break-words">
               | Northbound State:{" "}
               {context.northboundConnection?.message ?? "Unknown"}
             </div>
           </div>
-          <div className="flex grow gap-2 md:hidden">
+          <div className="flex grow flex-wrap gap-x-1.5 md:hidden">
             <div>P: {propertiesCount}</div>
             <div>| A: {actionsCount}</div>
             <div>| E: {eventsCount}</div>
@@ -54,18 +54,19 @@ const AppFooter: React.FC = (props) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1.5">
             {context.isModified && (
               <div className="hidden md:block">You have unsaved changes - </div>
             )}
             <div>v{APP_VERSION}</div>
             <a
-              className="rounded-full bg-black p-2"
+              aria-label="GitHub repository"
+              className="rounded-full bg-black p-1"
               href="https://github.com/eclipse-editdor/editdor"
               target="_blank"
               rel="noopener noreferrer"
             >
-              <GitHub size={16} />
+              <GitHub size={16} aria-hidden="true" />
             </a>
           </div>
         </div>

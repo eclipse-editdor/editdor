@@ -19,22 +19,26 @@ import {
   separateForms,
 } from "../../utils/tdOperations";
 import AddFormDialog from "../Dialogs/AddFormDialog";
-import InfoIconWrapper from "../base/InfoIconWrapper";
 import { getFormsTooltipContent } from "../../utils/TooltipMapper";
 import Form from "./components/Form";
 import InteractionSection from "./components/InteractionSection";
 import RenderedObject from "./components/RenderedObject";
+import SectionHeader from "./components/SectionHeader";
 import ValidationView from "./components/ValidationView";
 import LinkSection from "./components/LinkSection";
 import { useDropzone } from "react-dropzone";
-import BaseButton from "./base/BaseButton";
+import { Plus, UploadCloud } from "react-feather";
 import { ReadOnlyViewerContext } from "./viewerMode";
+import { panel, secondaryButton } from "./viewerStyles";
+import { readLocalFiles } from "../../services/fileTdService";
+import type { FileRejection } from "react-dropzone";
 
 import type { ThingDescription } from "wot-thing-description-types";
 interface ITDViewerProps {
   onUndo?: () => void;
   onRedo?: () => void;
   customBreakpoints: number;
+  onFileError?: (message: string) => void;
 }
 
 interface IAddFormDialogRef {
@@ -45,6 +49,7 @@ const TDViewer: React.FC<ITDViewerProps> = ({
   onUndo,
   onRedo,
   customBreakpoints,
+  onFileError,
 }) => {
   const context = useContext(ediTDorContext);
   const readOnly = useContext(ReadOnlyViewerContext);
@@ -66,35 +71,22 @@ const TDViewer: React.FC<ITDViewerProps> = ({
   };
 
   const onDrop = useCallback(
-    (acceptedFiles: File[]) => {
-      const file = acceptedFiles[0];
-      const reader = new FileReader();
-      reader.onabort = (): void => console.error("File reading  - aborted");
-      reader.onerror = (): void => console.error("File reading - failed");
-      reader.onload = (): void => {
-        const fileData = {
-          td: reader.result,
-          fileName: file.name,
-          fileHandle: file,
-        };
-        try {
-          let linkedTd: Record<string, File> = {};
-          linkedTd[fileData.fileName] = fileData.fileHandle;
-          context.updateOfflineTD(fileData.td);
-          context.updateIsModified(false);
-          context.setFileHandle(fileData.fileName);
-          context.updateLinkedTd(undefined);
-          context.addLinkedTd(linkedTd);
-        } catch (e) {
-          console.error("File processing:", e);
-        }
-      };
-      reader.readAsText(file);
+    async (acceptedFiles: File[], rejections: FileRejection[]) => {
+      const { files, failedNames } = await readLocalFiles(acceptedFiles);
+      context.openDocuments(files);
+      const errors = [
+        ...failedNames.map((name: string) => `${name}: could not read file`),
+        ...rejections.map(
+          ({ file, errors }) =>
+            `${file.name}: ${errors.map(({ message }) => message).join(", ")}`
+        ),
+      ];
+      if (errors.length) onFileError?.(errors.join("; "));
     },
-    [context]
+    [context, onFileError]
   );
 
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     onDrop,
     accept: {
       "application/json": [".json"],
@@ -102,7 +94,8 @@ const TDViewer: React.FC<ITDViewerProps> = ({
     },
     disabled: readOnly,
     noClick: true,
-    maxFiles: 1,
+    noKeyboard: true,
+    multiple: true,
     maxSize: 10 * 1024 * 1024, // 10MB
   });
 
@@ -110,26 +103,35 @@ const TDViewer: React.FC<ITDViewerProps> = ({
     return (
       <div
         {...getRootProps()}
-        className="align-center flex h-full w-full justify-center justify-items-center bg-gray-500 text-center"
+        className="flex h-full w-full items-center justify-center bg-tdv-canvas p-6 text-center antialiased"
       >
-        <input {...getInputProps()} />
-        {isDragActive ? (
-          <div className="place-self-center text-4xl text-white">
-            <p>Drop the files here ...</p>
-          </div>
-        ) : (
-          <div className="place-self-center text-4xl text-white">
-            Start writing a new TD by clicking &quot;Create&quot;
-            <p>or drag and drop .json file here</p>
-            <div className="pt-4">
-              <p className="text-xl text-gray-600">
-                For linux operating systems, it is necessary to give the
-                necessary file permissions. Run sudo xdg-open
-                /path/to/the/folder
-              </p>
-            </div>
-          </div>
-        )}
+        <input {...getInputProps({ "aria-hidden": true })} />
+        <button
+          type="button"
+          onClick={open}
+          className={`flex w-full max-w-md flex-col items-center rounded-2xl border border-dashed px-8 py-12 hover:border-tdv-accent hover:bg-tdv-accent-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-tdv-accent ${isDragActive ? "border-tdv-accent bg-tdv-accent-soft" : "border-tdv-line"}`}
+        >
+          <UploadCloud
+            size={28}
+            strokeWidth={1.5}
+            aria-hidden="true"
+            className={isDragActive ? "text-tdv-accent" : "text-tdv-icon"}
+          />
+          {isDragActive ? (
+            <span className="pt-4 text-base font-medium text-tdv-text">
+              Drop files to open them
+            </span>
+          ) : (
+            <>
+              <span className="pt-4 text-base font-medium text-tdv-text">
+                Open Thing Descriptions
+              </span>
+              <span className="pt-1 text-sm text-tdv-muted">
+                Drop .json or .jsonld files here
+              </span>
+            </>
+          )}
+        </button>
       </div>
     );
   }
@@ -155,61 +157,40 @@ const TDViewer: React.FC<ITDViewerProps> = ({
     alreadyRenderedKeys
   );
 
+  const isThingModel = [td?.["@type"]].flat().includes("tm:ThingModel");
+  const hasForms = forms !== undefined && forms.length > 0;
+
   return (
-    <div className="h-full w-full overflow-auto bg-gray-500 p-6">
+    <div
+      {...getRootProps()}
+      className={`h-full w-full overflow-auto bg-tdv-canvas p-6 text-tdv-text antialiased ${isDragActive ? "outline outline-2 -outline-offset-2 outline-tdv-accent" : ""}`}
+    >
+      {!readOnly && <input {...getInputProps({ "aria-hidden": true })} />}
       {!readOnly && onUndo && onRedo && (
         <ValidationView onUndo={onUndo} onRedo={onRedo} />
       )}
       {td !== undefined && Object.keys(td).length > 0 && (
         <div>
-          <div className="text-3xl text-white">
-            {td.title ? getDirectedValue(td, "title", td["@context"]) : <></>}
-          </div>
-          {td.description ? (
-            <div className="pt-4 text-xl text-white">
-              {getDirectedValue(td, "description", td["@context"])}
-            </div>
-          ) : (
-            <></>
+          <p className="text-xs font-medium uppercase tracking-wider text-tdv-muted">
+            {isThingModel ? "Thing Model" : "Thing Description"}
+          </p>
+          {td.title && (
+            <h1 className="pt-1 text-2xl font-semibold tracking-tight text-tdv-text [text-wrap:balance]">
+              {getDirectedValue(td, "title", td["@context"])}
+            </h1>
           )}
-          <div className="pt-4">
-            <RenderedObject {...attributeListObject}></RenderedObject>
-          </div>
+          {td.description && (
+            <p className="max-w-prose pt-2 text-sm text-tdv-muted [text-wrap:pretty]">
+              {getDirectedValue(td, "description", td["@context"])}
+            </p>
+          )}
+          {Object.keys(attributeListObject).length > 0 && (
+            <div className={`${panel} mt-5 py-2 pl-3 pr-4`}>
+              <RenderedObject data={attributeListObject} />
+            </div>
+          )}
         </div>
       )}
-
-      <details className="pt-8">
-        <summary className="flex cursor-pointer items-center justify-start">
-          <div className="flex flex-grow">
-            <InfoIconWrapper tooltip={getFormsTooltipContent()} id="forms">
-              <h2 className="flex-grow p-1 text-2xl text-white">Forms</h2>
-            </InfoIconWrapper>
-          </div>
-          {!readOnly && (
-            <>
-              <BaseButton
-                onClick={handleOpenAddFormDialog}
-                variant="primary"
-                type="button"
-              >
-                Add Top Level Form
-              </BaseButton>
-              <AddFormDialog
-                type="thing"
-                interaction={td}
-                ref={addFormDialog}
-              />
-            </>
-          )}
-        </summary>
-        {forms && (
-          <div className="pt-4">
-            <div className="rounded-lg bg-gray-600 px-6 pb-4 pt-4">{forms}</div>
-          </div>
-        )}
-      </details>
-
-      <LinkSection />
 
       <InteractionSection
         interaction="Properties"
@@ -217,6 +198,36 @@ const TDViewer: React.FC<ITDViewerProps> = ({
       ></InteractionSection>
       <InteractionSection interaction="Actions"></InteractionSection>
       <InteractionSection interaction="Events"></InteractionSection>
+
+      {(!readOnly || hasForms) && (
+        <SectionHeader
+          title="Forms"
+          tooltip={getFormsTooltipContent()}
+          id="forms"
+          count={forms?.length}
+        >
+          {!readOnly && (
+            <>
+              <button
+                type="button"
+                onClick={handleOpenAddFormDialog}
+                className={secondaryButton}
+              >
+                <Plus size={14} aria-hidden="true" />
+                Add Top Level Form
+              </button>
+              <AddFormDialog
+                type="thing"
+                interaction={td}
+                ref={addFormDialog}
+              />
+            </>
+          )}
+        </SectionHeader>
+      )}
+      {hasForms && <div className="flex flex-col gap-1.5">{forms}</div>}
+
+      <LinkSection />
 
       <div className="h-10"></div>
     </div>

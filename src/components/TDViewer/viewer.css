@@ -14,10 +14,15 @@
   border: 0 solid currentColor;
 }
 
-.editdor-td-viewer :where(h2, h3, h4, p) {
+.editdor-td-viewer :where(h1, h2, h3, h4, p, dl, dd, pre) {
   margin: 0;
   font-size: inherit;
   font-weight: inherit;
+}
+
+.editdor-td-viewer :where(a) {
+  color: inherit;
+  text-decoration: inherit;
 }
 
 .editdor-td-viewer :where(button, input) {
@@ -28,62 +33,21 @@
   font: inherit;
 }
 
-.editdor-td-viewer .td-viewer-interaction-header {
-  flex-wrap: wrap;
-  row-gap: 0.5rem;
+.editdor-td-viewer :where(button, summary) {
+  cursor: pointer;
 }
 
-.editdor-td-viewer .td-viewer-interaction-controls {
-  display: flex;
-  max-width: 100%;
-  min-width: 0;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.editdor-td-viewer .td-viewer-interaction-controls > .w-2 {
-  display: none;
-}
-
-.editdor-td-viewer .td-viewer-search {
-  min-width: 0;
-}
-
-.editdor-td-viewer .td-viewer-search input {
-  width: 100%;
-  background-color: var(--td-viewer-input-surface, #1c1c1e);
-  color: var(--td-viewer-input-text, #fff);
-  box-shadow: inset 0 0 0 1px var(--td-viewer-input-border, transparent);
-}
-
-.editdor-td-viewer .td-viewer-search input::placeholder {
-  color: var(--td-viewer-input-placeholder, revert);
-}
-
-.editdor-td-viewer .td-viewer-search svg {
-  stroke: var(--td-viewer-input-icon, #2c2c2e);
-}
-
-.editdor-td-viewer .td-viewer-accent-button {
-  flex-shrink: 0;
-  color: var(--td-viewer-text-on-accent, #fff);
-}
-
-.editdor-td-viewer .td-viewer-accent-text {
-  color: var(--td-viewer-text-on-accent, #fff);
-}
-
-.editdor-td-viewer :is(summary, button, [role="link"]):focus-visible,
-.editdor-td-viewer .td-viewer-search input:focus-visible {
+.editdor-td-viewer :is(summary, button, [role="link"]):focus-visible {
   outline: 2px solid var(--td-viewer-focus-ring, #60a5fa);
   outline-offset: -2px;
 }
 
 .editdor-td-viewer [data-tooltip-id] > svg {
-  stroke: var(--td-viewer-icon, #808080);
+  stroke: var(--td-viewer-icon, #8e8e93);
 }
 
 .editdor-td-viewer .react-tooltip {
-  --rt-color-dark: var(--td-viewer-surface-tooltip, #222);
-  --rt-color-white: var(--td-viewer-text, #fff);
+  --rt-color-dark: var(--td-viewer-surface-tooltip, #3a3a3c);
+  --rt-color-white: var(--td-viewer-text, #f5f5f7);
+  font-size: 0.8125rem;
 }

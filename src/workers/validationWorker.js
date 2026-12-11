@@ -15,27 +15,26 @@ import { isThingModel } from "../utils/tdOperations";
 
 self.onmessage = async (message) => {
   console.debug("validation worker received message...");
-  let tdStr = message.data;
-
-  let td = {};
-  try {
-    td = JSON.parse(message.data);
-  } catch (e) {
-    console.debug(`ran into error while parsing TD: ${e}`);
-    postMessage(undefined);
-  }
+  const { id, text: tdStr } = message.data;
 
   try {
+    let td;
+    try {
+      td = JSON.parse(tdStr);
+    } catch {
+      // The TD validator returns the JSON error in its report.
+    }
+
     let result = undefined;
     if (td && isThingModel(td)) {
       result = await tmValidator(tdStr, console.debug, {});
     } else {
       result = await tdValidator(tdStr, console.debug, {});
     }
-    postMessage(result);
+    postMessage({ id, result });
   } catch (e) {
-    postMessage(undefined);
     console.debug(e);
+    postMessage({ id });
   }
 
   console.debug("validation worker sent response...");

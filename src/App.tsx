@@ -10,7 +10,14 @@
  *
  * SPDX-License-Identifier: EPL-2.0 OR W3C-20150513
  ********************************************************************************/
-import React, { useContext, useEffect, useState, useRef } from "react";
+import React, {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useRef,
+} from "react";
+import { Repeat, X } from "react-feather";
 import ediTDorContext from "./context/ediTDorContext";
 import GlobalState from "./context/GlobalState";
 import JsonEditor from "./components/Editor/JsonEditor";
@@ -18,7 +25,12 @@ import TDViewer from "./components/TDViewer/TDViewer";
 import "./App.css";
 import AppFooter from "./components/App/AppFooter";
 import AppHeader from "./components/App/AppHeader";
-import { Container, Section, Bar } from "@column-resizer/react";
+import {
+  Container,
+  Section,
+  Bar,
+  type ColumnResizer,
+} from "@column-resizer/react";
 import { decompressSharedTd } from "./share";
 import { editor } from "monaco-editor";
 import ErrorDialog from "./components/Dialogs/ErrorDialog";
@@ -46,14 +58,42 @@ const BREAKPOINTS = {
   MEDIUM: 1141,
   SMALL: 850,
 };
+const STACKED_PANES_QUERY = "(width < 768px)";
+const PANE_ORDER_KEY = "editdor.paneOrder";
 
 const App = () => {
   const context = useContext(ediTDorContext);
 
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const getEditorText = React.useCallback(
+    () => editorRef.current?.getValue(),
+    []
+  );
+  const [isEditorEmpty, setIsEditorEmpty] = useState<boolean>();
   const [jsonIndentation, setJsonIndentation] = useState<2 | 4>(2);
   const [customBreakpointsState, setCustomBreakpointsState] = useState(0);
   const tdViewerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const resizerRef = useRef<ColumnResizer>(null);
+  const editorSectionRef = useRef<HTMLDivElement>(null);
+  const viewerSectionRef = useRef<HTMLDivElement>(null);
+  const dividerRef = useRef<HTMLDivElement>(null);
+  const [viewerFirst, setViewerFirst] = useState(() => {
+    try {
+      return localStorage.getItem(PANE_ORDER_KEY) !== "editor-first";
+    } catch {
+      return true;
+    }
+  });
+  const [fileLoading, setFileLoading] = useState(false);
+  const [stackedPanes, setStackedPanes] = useState(
+    () => window.matchMedia?.(STACKED_PANES_QUERY)?.matches ?? false
+  );
+  const swapPositions = useRef<Array<{
+    element: HTMLElement;
+    rect: DOMRect;
+  }> | null>(null);
   const [pendingTd, setPendingTd] = useState<string>("");
   const [pendingTitle, setPendingTitle] = useState<string>("");
   const [isOpen, setIsOpen] = useState(false);
@@ -228,39 +268,293 @@ const App = () => {
     setIsOpen(false);
   };
 
+  const swapPanes = React.useCallback((animate: boolean) => {
+    const reduceMotion = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)"
+    )?.matches;
+
+    swapPositions.current =
+      animate && !reduceMotion
+        ? [editorSectionRef, viewerSectionRef, dividerRef].flatMap(
+            ({ current }) =>
+              current
+                ? [{ element: current, rect: current.getBoundingClientRect() }]
+                : []
+          )
+        : [];
+    setViewerFirst((first) => !first);
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        PANE_ORDER_KEY,
+        viewerFirst ? "viewer-first" : "editor-first"
+      );
+    } catch {
+      return;
+    }
+  }, [viewerFirst]);
+
+  useEffect(() => {
+    const media = window.matchMedia?.(STACKED_PANES_QUERY);
+    if (!media) return;
+
+    const updateLayout = () => setStackedPanes(media.matches);
+    media.addEventListener("change", updateLayout);
+    return () => media.removeEventListener("change", updateLayout);
+  }, []);
+
+  useEffect(() => {
+    const divider = dividerRef.current;
+    if (!divider) return;
+
+    const handleDividerClick = () => swapPanes(true);
+    divider.addEventListener("bar:click", handleDividerClick);
+    return () => divider.removeEventListener("bar:click", handleDividerClick);
+  }, [swapPanes]);
+
+  useLayoutEffect(() => {
+    if (!swapPositions.current) return;
+
+    const resizer = resizerRef.current;
+    if (resizer) {
+      const firstPane = viewerFirst
+        ? viewerSectionRef.current
+        : editorSectionRef.current;
+      const dimension = resizer.config.vertical ? "height" : "width";
+      const size = firstPane?.getBoundingClientRect()[dimension];
+      resizer.init(containerRef.current);
+      if (size) {
+        const sizes = resizer.getResizer();
+        sizes.resizeSection(0, { toSize: size });
+        resizer.applyResizer(sizes);
+      }
+    }
+    const animations = swapPositions.current.flatMap(({ element, rect }) => {
+      const next = element.getBoundingClientRect();
+      const offsetX = rect.left - next.left;
+      const offsetY = rect.top - next.top;
+      if ((!offsetX && !offsetY) || !element.animate) return [];
+
+      return element.animate(
+        [
+          { transform: `translate(${offsetX}px, ${offsetY}px)` },
+          { transform: "translate(0, 0)" },
+        ],
+        { duration: 240, easing: "cubic-bezier(0.77, 0, 0.175, 1)" }
+      );
+    });
+    swapPositions.current = null;
+
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [viewerFirst]);
+
+  const { activeDocumentId, documentTabs, selectDocument, closeDocument } =
+    context;
+  useEffect(() => {
+    tabListRef.current
+      ?.querySelector(`#document-tab-${activeDocumentId}`)
+      ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [activeDocumentId]);
+
+  const focusTab = (id: number) => {
+    tabListRef.current
+      ?.querySelector<HTMLButtonElement>(`#document-tab-${id}`)
+      ?.focus();
+  };
+  const closeTab = (index: number) => {
+    const tab = documentTabs[index];
+    if (tab.isModified && !window.confirm(`Discard changes to ${tab.label}?`))
+      return;
+    const next =
+      tab.id === activeDocumentId
+        ? (documentTabs[index + 1] ?? documentTabs[index - 1])
+        : documentTabs.find(({ id }) => id === activeDocumentId);
+    if (next) focusTab(next.id);
+    closeDocument(tab.id);
+  };
+
+  const editorPane = (
+    <Section key="editor" ref={editorSectionRef} className="w-full md:w-5/12">
+      <div className="flex h-full min-w-0 flex-col">
+        <div
+          ref={tabListRef}
+          role="tablist"
+          aria-label="Open documents"
+          className="flex h-8 shrink-0 overflow-x-auto border-b border-[#3c3c3c] bg-[#252526]"
+        >
+          {documentTabs.map((tab, index) => {
+            const selected = tab.id === activeDocumentId;
+            return (
+              <div
+                key={tab.id}
+                role="presentation"
+                className={`flex min-w-0 max-w-44 shrink-0 items-center border-r border-[#3c3c3c] ${selected ? "border-t-2 border-t-blue-400 bg-[#1e1e1e] text-white" : "border-t-2 border-t-transparent text-gray-400"}`}
+              >
+                <button
+                  id={`document-tab-${tab.id}`}
+                  type="button"
+                  role="tab"
+                  aria-controls={`document-panel-${tab.id}`}
+                  aria-selected={selected}
+                  aria-label={
+                    tab.isModified ? `${tab.label}, unsaved changes` : tab.label
+                  }
+                  tabIndex={selected ? 0 : -1}
+                  title={tab.label}
+                  className="flex h-full min-w-0 items-center gap-1.5 pl-2 pr-1 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-400"
+                  onClick={() => selectDocument(tab.id)}
+                  onKeyDown={(event) => {
+                    const count = documentTabs.length;
+                    let nextIndex: number;
+                    switch (event.key) {
+                      case "ArrowLeft":
+                        nextIndex = (index + count - 1) % count;
+                        break;
+                      case "ArrowRight":
+                        nextIndex = (index + 1) % count;
+                        break;
+                      case "Home":
+                        nextIndex = 0;
+                        break;
+                      case "End":
+                        nextIndex = count - 1;
+                        break;
+                      case "Delete":
+                        event.preventDefault();
+                        closeTab(index);
+                        return;
+                      default:
+                        return;
+                    }
+                    event.preventDefault();
+                    const nextId = documentTabs[nextIndex].id;
+                    selectDocument(nextId);
+                    focusTab(nextId);
+                  }}
+                >
+                  <span className="truncate">{tab.label}</span>
+                  {tab.isModified && (
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-300"
+                    />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  tabIndex={selected ? 0 : -1}
+                  aria-label={`Close ${tab.label}`}
+                  title={`Close ${tab.label}`}
+                  className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
+                  onClick={() => closeTab(index)}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        {documentTabs.map(
+          ({ id }) =>
+            id !== activeDocumentId && (
+              <div
+                key={id}
+                id={`document-panel-${id}`}
+                role="tabpanel"
+                aria-labelledby={`document-tab-${id}`}
+                hidden
+              />
+            )
+        )}
+        <div
+          id={`document-panel-${activeDocumentId}`}
+          role="tabpanel"
+          aria-labelledby={`document-tab-${activeDocumentId}`}
+          className="min-h-0 flex-1"
+        >
+          <JsonEditor
+            editorRef={editorRef}
+            jsonIndentation={jsonIndentation}
+            onEmptyChange={setIsEditorEmpty}
+          />
+        </div>
+      </div>
+    </Section>
+  );
+  const viewerPane = (
+    <Section
+      key="viewer"
+      ref={viewerSectionRef}
+      minSize={stackedPanes ? undefined : 550}
+      className="w-full min-w-16 md:w-7/12"
+    >
+      <div ref={tdViewerRef} className="h-full w-full">
+        <TDViewer
+          key={activeDocumentId}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+          customBreakpoints={customBreakpointsState}
+          onFileError={showError}
+        />
+      </div>
+    </Section>
+  );
+
   return (
-    <main className="flex max-h-screen w-screen flex-col">
+    <main className="flex h-[100dvh] w-screen flex-col">
       <AppHeader
         jsonIndentation={jsonIndentation}
         onJsonIndentationChange={setJsonIndentation}
+        onFileLoadingChange={setFileLoading}
+        getEditorText={getEditorText}
+        isEditorEmpty={isEditorEmpty}
       />
 
-      <div>
-        <Container className="height-adjust flex flex-col md:flex-row">
-          <Section minSize={550} className="w-full min-w-16 md:w-7/12">
-            <div ref={tdViewerRef} className="h-full w-full">
-              <TDViewer
-                onUndo={handleUndo}
-                onRedo={handleRedo}
-                customBreakpoints={customBreakpointsState}
-              />
-            </div>
-          </Section>
-
+      <div
+        className="relative min-h-0 flex-1"
+        role="region"
+        aria-label="Workspace"
+        aria-busy={fileLoading}
+      >
+        <Container
+          ref={containerRef}
+          columnResizerRef={resizerRef}
+          vertical={stackedPanes}
+          className="h-full bg-[#1e1e1e]"
+        >
+          {viewerFirst ? viewerPane : editorPane}
           <Bar
+            ref={dividerRef}
             size={7.5}
-            className="cursor-col-resize bg-gray-300 hover:bg-blue-500"
-          />
-
-          <Section className="w-full md:w-5/12">
-            <JsonEditor
-              editorRef={editorRef}
-              jsonIndentation={jsonIndentation}
-            />
-          </Section>
+            className="group z-10 cursor-row-resize touch-none bg-gray-300 hover:bg-gray-700 md:cursor-col-resize"
+          >
+            <button
+              type="button"
+              aria-label="Swap editor and viewer"
+              title="Swap editor and viewer"
+              onClick={(event) => {
+                if (event.detail === 0) swapPanes(false);
+              }}
+              className="absolute left-1/2 top-1/2 z-10 grid h-5 w-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-gray-400 bg-gray-100 text-gray-950 opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 [@media(hover:hover)]:group-hover:opacity-100"
+            >
+              <Repeat
+                size={12}
+                className="rotate-90 md:rotate-0"
+                aria-hidden="true"
+              />
+            </button>
+          </Bar>
+          {viewerFirst ? editorPane : viewerPane}
         </Container>
+        {fileLoading && (
+          <svg className="workspace-loading-outline" aria-hidden="true">
+            <rect pathLength="100" />
+          </svg>
+        )}
       </div>
-      <div className="fixed bottom-0 w-screen">
+      <div className="shrink-0">
         <AppFooter></AppFooter>
       </div>
       <div id="modal-root"></div>

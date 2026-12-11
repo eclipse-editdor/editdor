@@ -16,11 +16,12 @@ import React, { useContext, useEffect, useRef, useState } from "react";
 import ediTDorContext from "../../../context/ediTDorContext";
 import { changeBetweenTd } from "../../../utils/tdOperations";
 import AddLinkTdDialog from "../../Dialogs/AddLinkTdDialog";
-import InfoIconWrapper from "../../base/InfoIconWrapper";
 import { getLinksTooltipContent } from "../../../utils/TooltipMapper";
 import Link from "./Link";
-import BaseButton from "../base/BaseButton";
+import SectionHeader from "./SectionHeader";
 import { ReadOnlyViewerContext } from "../viewerMode";
+import { Plus } from "react-feather";
+import { secondaryButton, segmented, segmentedItem } from "../viewerStyles";
 
 const LinkSection: React.FC<any> = (props) => {
   const context = useContext(ediTDorContext);
@@ -34,23 +35,9 @@ const LinkSection: React.FC<any> = (props) => {
   const td = context.parsedTD;
   const [graphHeight, setGraphHeight] = useState(0);
   const [representationFormat, setRepresentationFormat] = useState("list");
-  const [isLinksOpen, setIsLinksOpen] = useState(false);
 
   useEffect(() => {
     if (readOnly) return;
-    if (document.getElementsByTagName("details")[1]) {
-      document.getElementsByTagName("details")[1].addEventListener(
-        "toggle",
-        function (_) {
-          if (document.getElementsByTagName("details")[1].attributes.open) {
-            setIsLinksOpen(true);
-          } else {
-            setIsLinksOpen(false);
-          }
-        },
-        false
-      );
-    }
     if (td === undefined || !td.links || !Array.isArray(td.links)) {
       return;
     }
@@ -243,64 +230,59 @@ const LinkSection: React.FC<any> = (props) => {
     }
   }
 
-  return (
-    <details className="pt-8">
-      <summary className="flex cursor-pointer items-center justify-start">
-        <div className="flex flex-grow">
-          <InfoIconWrapper tooltip={getLinksTooltipContent()}>
-            <h2 className="flex-grow p-1 text-2xl text-white">Links</h2>
-          </InfoIconWrapper>
+  if (readOnly && links.length === 0) {
+    return <></>;
+  }
 
-          {isLinksOpen && (
-            <BaseButton
-              disabled={representationFormat === "list"}
-              onClick={() => setRepresentationFormat("list")}
-              variant="primary"
-              type="button"
-              className="h-9"
-            >
-              List
-            </BaseButton>
-          )}
-          {isLinksOpen && (
-            <BaseButton
-              disabled={representationFormat === "graph"}
-              onClick={() => setRepresentationFormat("graph")}
-              variant="primary"
-              type="button"
-              className="ml-2 h-9"
-            >
-              Graph
-            </BaseButton>
-          )}
-        </div>
+  return (
+    <>
+      <SectionHeader
+        title="Links"
+        tooltip={getLinksTooltipContent()}
+        count={links.length}
+      >
         {!readOnly && (
           <>
-            <BaseButton
-              onClick={handleOpenAddLinkDialog}
-              variant="primary"
+            <div className={segmented}>
+              <button
+                type="button"
+                className={segmentedItem}
+                aria-pressed={representationFormat === "list"}
+                onClick={() => setRepresentationFormat("list")}
+              >
+                List
+              </button>
+              <button
+                type="button"
+                className={segmentedItem}
+                aria-pressed={representationFormat === "graph"}
+                onClick={() => setRepresentationFormat("graph")}
+              >
+                Graph
+              </button>
+            </div>
+            <button
               type="button"
+              onClick={handleOpenAddLinkDialog}
+              className={secondaryButton}
             >
+              <Plus size={14} aria-hidden="true" />
               Add Top Level Link
-            </BaseButton>
+            </button>
             <AddLinkTdDialog type="link" interaction={td} ref={addLinkDialog} />
           </>
         )}
-      </summary>
-      {links && representationFormat === "graph" && (
-        <div className="pt-4">
-          <div
-            className="rounded-lg bg-gray-600 px-6 pb-4 pt-4"
-            id="tdGraph"
-          ></div>
-        </div>
+      </SectionHeader>
+      {representationFormat === "graph" && (
+        <div
+          className="border-tdv-line bg-tdv-panel overflow-auto rounded-xl border p-4"
+          id="tdGraph"
+        ></div>
       )}
-      {links && representationFormat === "list" && (
-        <div className="pt-4">
-          <div className="rounded-lg bg-gray-600 px-6 pb-4 pt-4">{links}</div>
-        </div>
+      {representationFormat === "list" && links.length > 0 && (
+        <div className="flex flex-col gap-1.5">{links}</div>
       )}
-    </details>
+    </>
   );
 };
 export default LinkSection;

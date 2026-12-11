@@ -19,223 +19,147 @@ import React, {
   useState,
   useMemo,
 } from "react";
-import ediTDorContext from "../../context/ediTDorContext";
+import ediTDorContext, { defaultContext } from "../../context/ediTDorContext";
 import { changeBetweenTd } from "../../utils/tdOperations";
-import { editor } from "monaco-editor";
+import type { editor } from "monaco-editor";
 
 type SchemaMapMessage = Map<string, Record<string, unknown>>;
 
 type JsonEditorProps = {
   editorRef?: React.MutableRefObject<editor.IStandaloneCodeEditor | null>;
   jsonIndentation: 2 | 4;
+  onEmptyChange?: (isEmpty: boolean) => void;
 };
-interface JsonSchemaEntry {
-  schemaUri: string;
-  schema: Record<string, unknown>;
-}
-
-let timeoutId: ReturnType<typeof setTimeout>;
-const delay = (fn: (text: string) => void, text: string, ms: number) => {
-  clearTimeout(timeoutId);
-  timeoutId = setTimeout(() => fn(text), ms);
-};
+const documentPath = (id: number) => `inmemory://editdor/document-${id}.json`;
 
 const JsonEditor: React.FC<JsonEditorProps> = ({
   editorRef,
   jsonIndentation,
+  onEmptyChange,
 }) => {
   const context = useContext(ediTDorContext);
-  const [schemas] = useState<JsonSchemaEntry[]>([]);
-  const [proxy, setProxy] = useState<any>(undefined);
+  const { activeDocumentId, offlineTD } = context;
+  const [monacoApi, setMonacoApi] = useState<typeof import("monaco-editor")>();
   const editorInstance = useRef<editor.IStandaloneCodeEditor | null>(null);
-  const [tabs, setTabs] = useState<JSX.Element[]>([]);
-  const [localTextState, setLocalTextState] = useState<string | undefined>("");
+  const workers = useRef<{ validation: Worker; schema: Worker }>();
+  const requestId = useRef(0);
+  const models = useRef(new Set<number>());
 
-  const validationWorker = useMemo<Worker>(
-    () =>
-      new Worker(
-        new URL("../../workers/validationWorker.js", import.meta.url),
-        { type: "module" }
-      ),
-    []
-  );
-  const schemaWorker = useMemo<Worker>(
-    () =>
-      new Worker(new URL("../../workers/schemaWorker.js", import.meta.url), {
-        type: "module",
-      }),
-    []
-  );
+  useEffect(() => {
+    const validation = new Worker(
+      new URL("../../workers/validationWorker.js", import.meta.url),
+      { type: "module" }
+    );
+    const schema = new Worker(
+      new URL("../../workers/schemaWorker.js", import.meta.url),
+      { type: "module" }
+    );
+    workers.current = { validation, schema };
+    return () => {
+      validation.terminate();
+      schema.terminate();
+      workers.current = undefined;
+    };
+  }, []);
 
-  const messageWorkers = useCallback(
-    (editorText: string) => {
-      schemaWorker.postMessage(editorText);
-      validationWorker.postMessage(editorText);
+  useEffect(() => {
+    if (!monacoApi) return;
+    const openIds = new Set(context.documentTabs.map(({ id }) => id));
+    for (const id of models.current) {
+      if (openIds.has(id)) continue;
+      monacoApi.editor
+        .getModel(monacoApi.Uri.parse(documentPath(id)))
+        ?.dispose();
+    }
+    openIds.add(activeDocumentId);
+    models.current = openIds;
+  }, [activeDocumentId, context.documentTabs, monacoApi]);
+
+  useEffect(
+    () => () => {
+      if (!monacoApi) return;
+      for (const id of models.current) {
+        monacoApi.editor
+          .getModel(monacoApi.Uri.parse(documentPath(id)))
+          ?.dispose();
+      }
     },
-    [schemaWorker, validationWorker]
+    [monacoApi]
   );
 
   useEffect(() => {
-    if (!proxy) return;
+    const currentWorkers = workers.current;
+    if (!monacoApi || !currentWorkers || !offlineTD.trim()) return;
 
-    const updateMonacoSchemas = (schemaMap: SchemaMapMessage) => {
-      proxy.splice(0, proxy.length);
-
-      schemaMap.forEach(function (schema, schemaUri) {
-        console.debug(`using schema: ${schemaUri}`);
-        proxy.push({ schemaUri: schemaUri, schema: schema });
+    const id = ++requestId.current;
+    const reportValidationUnavailable = () => {
+      context.updateValidationMessage({
+        ...defaultContext.validationMessage,
+        customMessage: "Validation could not complete.",
       });
     };
-
-    schemaWorker.onmessage = (ev: MessageEvent<SchemaMapMessage>) => {
-      console.debug("received message from schema worker");
-      updateMonacoSchemas(ev.data);
+    currentWorkers.validation.onmessage = (
+      event: MessageEvent<{ id: number; result?: IValidationMessage }>
+    ) => {
+      if (event.data.id !== id) return;
+      if (event.data.result?.report) {
+        context.updateValidationMessage(event.data.result);
+      } else {
+        reportValidationUnavailable();
+      }
     };
-
-    validationWorker.onmessage = (ev: MessageEvent<IValidationMessage>) => {
-      console.debug("received message from validation worker");
-
-      const validationResults: IValidationMessage = ev.data;
-      context.updateValidationMessage(validationResults);
+    currentWorkers.validation.onerror = reportValidationUnavailable;
+    currentWorkers.schema.onmessage = (
+      event: MessageEvent<{ id: number; result: SchemaMapMessage }>
+    ) => {
+      if (event.data.id !== id) return;
+      monacoApi.languages.json.jsonDefaults.setDiagnosticsOptions({
+        validate: true,
+        enableSchemaRequest: true,
+        schemas: Array.from(event.data.result, ([uri, schema]) => ({
+          fileMatch: [documentPath(activeDocumentId)],
+          uri,
+          schema,
+        })),
+      });
     };
-  }, [schemaWorker, validationWorker, proxy, context]);
-
-  useEffect(() => {
-    // check if the offline TD update was triggered by the editor. If not
-    // the editor should not be rerendered.
-    if (context.offlineTD !== localTextState) {
-      messageWorkers(context.offlineTD);
-    }
-  }, [context.offlineTD, messageWorkers, localTextState]);
+    const timeout = setTimeout(() => {
+      currentWorkers.validation.postMessage({ id, text: offlineTD });
+      currentWorkers.schema.postMessage({ id, text: offlineTD });
+    }, 500);
+    return () => {
+      clearTimeout(timeout);
+      currentWorkers.validation.onmessage = null;
+      currentWorkers.validation.onerror = null;
+      currentWorkers.schema.onmessage = null;
+    };
+  }, [activeDocumentId, offlineTD, monacoApi]);
 
   const editorDidMount = (
     editor: editor.IStandaloneCodeEditor,
     monaco: typeof import("monaco-editor")
   ) => {
-    if (!("Proxy" in window)) {
-      console.warn(
-        "dynamic fetching of schemas is disabled as your browser doesn't support proxies."
-      );
-      return;
-    }
-
-    let proxy = new Proxy(schemas, {
-      set: function (
-        target: JsonSchemaEntry[],
-        property: string | symbol,
-        value: JsonSchemaEntry,
-        _
-      ) {
-        (target as any)[property] = value;
-
-        let jsonSchemaObjects: {
-          fileMatch: string[];
-          uri: any;
-          schema: any;
-        }[] = [];
-        for (let i = 0; i < target.length; i++) {
-          jsonSchemaObjects.push({
-            fileMatch: ["*/*"],
-            uri: target[i].schemaUri,
-            schema: target[i].schema,
-          });
-        }
-
-        monaco.languages.json.jsonDefaults.setDiagnosticsOptions({
-          validate: true,
-          enableSchemaRequest: true,
-          schemas: jsonSchemaObjects,
-        });
-
-        return true;
-      },
-    });
-
     editorInstance.current = editor;
     if (editorRef) {
       editorRef.current = editor;
     }
-    setProxy(proxy);
+    onEmptyChange?.(!editor.getValue().trim());
+    setMonacoApi(monaco);
   };
 
   const onChange: OnChange = (editorText: string | undefined) => {
-    if (!editorText) return;
-    let validate: IValidationMessage = {
-      report: {
-        json: null,
-        schema: null,
-        defaults: null,
-        jsonld: null,
-        additional: null,
-      },
-      details: {
-        enumConst: null,
-        propItems: null,
-        security: null,
-        propUniqueness: null,
-        multiLangConsistency: null,
-        linksRelTypeCount: null,
-        readWriteOnly: null,
-        uriVariableSecurity: null,
-      },
-      detailComments: {
-        enumConst: null,
-        propItems: null,
-        security: null,
-        propUniqueness: null,
-        multiLangConsistency: null,
-        linksRelTypeCount: null,
-        readWriteOnly: null,
-        uriVariableSecurity: null,
-      },
-      customMessage: "",
-    };
-
-    try {
-      JSON.parse(editorText);
-
-      if (editorText !== context.offlineTD) {
-        context.updateOfflineTD(editorText);
-      }
-
-      setLocalTextState(editorText);
-      context.updateValidationMessage(validate);
-
-      delay(messageWorkers, editorText, 500);
-    } catch (error) {
-      validate.report.json = "failed";
-      context.updateValidationMessage(validate);
-      setLocalTextState(editorText);
-      delay(messageWorkers, editorText ?? "", 500);
-    }
+    const text = editorText ?? "";
+    if (text !== offlineTD) context.updateOfflineTD(text);
   };
 
   useEffect(() => {
-    if (!context.linkedTd) {
-      return;
-    }
+    onEmptyChange?.(!offlineTD.trim());
+  }, [offlineTD, onEmptyChange]);
 
-    try {
-      let tabs: JSX.Element[] = [];
-      let index = 0;
-      for (let key in context.linkedTd) {
-        if (
-          context.linkedTd[key]["kind"] === "file" ||
-          Object.keys(context.linkedTd[key]).length
-        ) {
-          tabs.push(
-            <option value={key} key={index}>
-              {key}
-            </option>
-          );
-          index++;
-        }
-      }
-      setTabs(tabs);
-    } catch (err) {
-      console.debug(err);
-    }
-  }, [context.linkedTd, context.offlineTD]);
+  const linkedOptions = Object.entries(context.linkedTd ?? {}).filter(
+    ([, value]) =>
+      value?.kind === "file" || (value && Object.keys(value).length > 0)
+  );
 
   useEffect(() => {
     const currentEditor = editorInstance.current;
@@ -257,12 +181,16 @@ const JsonEditor: React.FC<JsonEditorProps> = ({
       }
 
       const viewState = currentEditor.saveViewState();
-      setLocalTextState(formatted);
       context.updateOfflineTD(formatted);
 
       if (viewState) {
         setTimeout(() => {
-          editorInstance.current?.restoreViewState(viewState);
+          if (
+            currentEditor.getModel()?.uri.toString() ===
+            documentPath(activeDocumentId)
+          ) {
+            currentEditor.restoreViewState(viewState);
+          }
         }, 0);
       }
     } catch {}
@@ -285,6 +213,7 @@ const JsonEditor: React.FC<JsonEditorProps> = ({
     () => ({
       selectOnLineNumbers: true,
       automaticLayout: true,
+      minimap: { size: "fit" as const },
       lineDecorationsWidth: 20,
       tabSize: jsonIndentation,
       insertSpaces: true,
@@ -294,31 +223,40 @@ const JsonEditor: React.FC<JsonEditorProps> = ({
   );
 
   return (
-    <>
-      <div className="h-[5%] bg-[#1e1e1e]">
-        {context.offlineTD && context.linkedTd && (
+    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+      {offlineTD && linkedOptions.length > 0 && (
+        <div className="flex min-h-8 shrink-0 items-center border-b border-[#333333] bg-[#1e1e1e] px-4">
           <select
+            key={activeDocumentId}
             name="linkedTd"
             id="linkedTd"
-            className="w-[50%] bg-[#1e1e1e] text-white"
+            aria-label="Select Thing Description"
+            className="w-1/2 max-w-md cursor-pointer truncate rounded-md border border-[#3c3c3c] bg-[#252526] px-3 py-1.5 text-sm font-medium text-white transition-colors hover:border-[#5a5a5a] focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
             onChange={() => changeLinkedTd()}
           >
-            {tabs}
+            {linkedOptions.map(([href]) => (
+              <option value={href} key={href}>
+                {href}
+              </option>
+            ))}
           </select>
-        )}
-      </div>
-      <div className="h-[95%] w-full">
+        </div>
+      )}
+      <div className="min-h-0 w-full flex-1">
         <Editor
+          loading={null}
           options={editorOptions}
           theme={"vs-" + "dark"}
           language="json"
-          value={context.offlineTD}
+          path={documentPath(activeDocumentId)}
+          value={offlineTD}
+          keepCurrentModel
           beforeMount={beforeMount}
           onMount={editorDidMount}
           onChange={onChange}
         />
       </div>
-    </>
+    </div>
   );
 };
 

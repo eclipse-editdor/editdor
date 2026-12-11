@@ -13,6 +13,12 @@
 import React from "react";
 //  Default
 export const defaultContext: IEdiTDorContext = {
+  activeDocumentId: 0,
+  documentTabs: [],
+  hasOpenContent: false,
+  openDocuments: () => {},
+  selectDocument: () => {},
+  closeDocument: () => {},
   offlineTD: "",
   isValidJSON: true,
   parsedTD: {},

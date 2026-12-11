@@ -10,93 +10,117 @@
  *
  * SPDX-License-Identifier: EPL-2.0 OR W3C-20150513
  ********************************************************************************/
-import React, { useContext, useCallback, useState } from "react";
+import React, { useContext, useState } from "react";
 import ediTDorContext from "../../../context/ediTDorContext";
-import { ChevronRight, ChevronDown } from "react-feather";
+import { ChevronRight } from "react-feather";
 import { getDirectedValue } from "../../../utils/tdOperations";
+import { chevron, chevronOpen, chip, focusRing } from "../viewerStyles";
 
-function isObject(val) {
-  if (val === null) {
-    return false;
-  }
-  return typeof val === "function" || typeof val === "object";
+const keyClass = "font-mono text-xs text-tdv-muted";
+const keyColumn = "w-28 shrink-0 pl-4 sm:w-40";
+const valueClass = "min-w-0 text-sm text-tdv-text [overflow-wrap:anywhere]";
+
+const isPrimitive = (value: unknown): boolean =>
+  value === null || typeof value !== "object";
+
+interface IRenderedObjectProps {
+  data: object;
 }
 
-const RenderedObject: React.FC<any> = (map) => {
-  const context = useContext(ediTDorContext);
-  const [showChildren, setShowChildren] = useState(
-    new Array(Object.entries(map).length)
-  );
-  const handleClick = useCallback(
-    (i) => {
-      let temp = showChildren;
-      let x = showChildren[i];
-      temp[i] = x === null ? true : !x;
-      setShowChildren([...temp]);
-    },
-    [showChildren, setShowChildren]
-  );
+interface IEntryProps {
+  name: string;
+  value: unknown;
+  source: object;
+}
+
+const NestedEntry: React.FC<IEntryProps & { value: object }> = ({
+  name,
+  value,
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const size = Object.keys(value).length;
 
   return (
-    <>
-      {Object.entries(map).map(([k, v], i) => {
-        if (isObject(v)) {
-          let indicator = (
-            <button
-              type="button"
-              className="flex align-top"
-              aria-expanded={showChildren[i] === true}
-              onClick={() => handleClick(i)}
-            >
-              <div className="flex rounded-md bg-gray-600 px-2 py-1 align-middle font-bold text-white">
-                <h4>{k}</h4>
-                {showChildren[i] === true ? (
-                  <ChevronDown className="pl-1" />
-                ) : (
-                  <ChevronRight className="pl-1" />
-                )}
-              </div>
-            </button>
-          );
+    <div>
+      <dt>
+        <button
+          type="button"
+          className={`hover-fine:text-tdv-text flex items-center gap-1 rounded py-1 ${keyClass} ${focusRing}`}
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen(!isOpen)}
+        >
+          <ChevronRight
+            size={12}
+            aria-hidden="true"
+            className={`${chevron} ${isOpen ? chevronOpen : ""}`}
+          />
+          {name}
+          <span className="text-tdv-icon">
+            {Array.isArray(value) ? `[${size}]` : `{${size}}`}
+          </span>
+        </button>
+      </dt>
+      {isOpen && (
+        <dd className="border-tdv-line ml-[5px] border-l pl-3">
+          <RenderedObject data={value} />
+        </dd>
+      )}
+    </div>
+  );
+};
 
-          let children = (
-            <div className="flex">
-              <div className="my-1 ml-2 flex w-1 rounded-lg bg-gray-400" />
-              <div className="mt-1 pl-8">
-                {showChildren[i] === true &&
-                  (Object.entries(v) ?? []).map(([k1, v1], i1) => {
-                    let m1 = {};
-                    m1[k1] = v1;
-                    return <RenderedObject {...m1} key={i1} />;
-                  })}
-              </div>
-            </div>
-          );
+const Entry: React.FC<IEntryProps> = ({ name, value, source }) => {
+  const context = useContext(ediTDorContext);
 
-          return (
-            <div className="mb-1" key={i}>
-              {indicator}
-              {showChildren[i] === true && children}
-            </div>
-          );
-        }
+  if (typeof value === "object" && value !== null) {
+    const items = Object.values(value);
+    if (items.length > 0 && !(Array.isArray(value) && items.every(isPrimitive)))
+      return <NestedEntry name={name} value={value} source={source} />;
 
-        const value = getDirectedValue(
-          map,
-          k,
-          context.linkedTd?.[Object.keys(context.linkedTd)[0]]?.["@context"] ??
-            context.parsedTD["@context"]
-        );
-        return (
-          <div className="mb-1 flex" key={i}>
-            <h4 className="rounded-md bg-gray-600 px-2 py-1 font-bold text-white">
-              {k}
-            </h4>
-            <div className="px-2 py-1 text-gray-400">{value}</div>
-          </div>
-        );
-      })}
-    </>
+    return (
+      <div className="flex items-baseline gap-4 py-1">
+        <dt className={`${keyColumn} ${keyClass}`}>{name}</dt>
+        <dd className={`flex flex-wrap gap-1 ${valueClass}`}>
+          {items.length === 0 && (
+            <span className={keyClass}>
+              {Array.isArray(value) ? "[]" : "{}"}
+            </span>
+          )}
+          {items.map((item, index) => (
+            <span key={index} className={`font-mono ${chip}`}>
+              {String(item)}
+            </span>
+          ))}
+        </dd>
+      </div>
+    );
+  }
+
+  const atContext =
+    context.linkedTd?.[Object.keys(context.linkedTd)[0]]?.["@context"] ??
+    context.parsedTD["@context"];
+
+  return (
+    <div className="flex items-baseline gap-4 py-1">
+      <dt className={`${keyColumn} ${keyClass}`}>{name}</dt>
+      <dd className={valueClass}>
+        {typeof value === "string" ? (
+          getDirectedValue(source, name, atContext)
+        ) : (
+          <span className="font-mono text-[0.8125rem]">{String(value)}</span>
+        )}
+      </dd>
+    </div>
+  );
+};
+
+const RenderedObject: React.FC<IRenderedObjectProps> = ({ data }) => {
+  return (
+    <dl>
+      {Object.entries(data).map(([name, value]) => (
+        <Entry key={name} name={name} value={value} source={data} />
+      ))}
+    </dl>
   );
 };
 

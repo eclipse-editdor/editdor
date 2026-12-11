@@ -13,6 +13,7 @@
 import React from "react";
 import { Copy, Trash2 } from "react-feather";
 import { ReadOnlyViewerContext } from "../viewerMode";
+import { iconButton } from "../viewerStyles";
 
 interface IProps {
   onCopy: (e: React.MouseEvent) => void;
@@ -30,23 +31,25 @@ const AffordanceButtons: React.FC<IProps> = ({
   if (React.useContext(ReadOnlyViewerContext)) return null;
 
   return (
-    <div className="flex self-stretch">
+    <div className="-my-1.5 -mr-2 flex shrink-0 gap-0.5">
       <button
+        type="button"
         aria-label={copyTitle}
-        className="flex w-14 items-center justify-center bg-gray-400 transition-colors hover:bg-gray-500"
+        className={iconButton}
         title={copyTitle}
         onClick={onCopy}
       >
-        <Copy size={20} color="white" />
+        <Copy size={15} />
       </button>
 
       <button
+        type="button"
         aria-label={deleteTitle}
-        className="flex w-14 items-center justify-center rounded-tr-lg border-l border-gray-500 bg-gray-400 transition-colors hover:bg-gray-500"
+        className={`${iconButton} hover-fine:text-tdv-danger`}
         title={deleteTitle}
         onClick={onDelete}
       >
-        <Trash2 size={20} color="white" />
+        <Trash2 size={15} />
       </button>
     </div>
   );

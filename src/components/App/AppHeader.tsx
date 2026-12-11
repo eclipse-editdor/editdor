@@ -52,16 +52,24 @@ const VALIDATION_FAILED_MESSAGE =
 interface AppHeaderProps {
   jsonIndentation: 2 | 4;
   onJsonIndentationChange: (value: 2 | 4) => void;
+  onFileLoadingChange: (loading: boolean) => void;
+  getEditorText?: () => string | undefined;
+  isEditorEmpty?: boolean;
 }
 
 const AppHeader: React.FC<AppHeaderProps> = ({
   jsonIndentation,
   onJsonIndentationChange,
+  onFileLoadingChange,
+  getEditorText,
+  isEditorEmpty,
 }) => {
   const context = useContext(ediTDorContext);
   const td: ThingDescription = context.parsedTD;
+  const offlineTD = context.offlineTD;
+  const documentActionsDisabled = isEditorEmpty ?? !offlineTD?.trim();
   /** States*/
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const fileOperationPending = useRef(false);
   const [errorDisplay, setErrorDisplay] = useState<{
     state: boolean;
     message: string;
@@ -90,53 +98,50 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   }>(null);
 
   /** Callbacks */
-  const verifyDiscard = useCallback((): boolean => {
-    if (!context.isModified) {
-      return true;
-    }
-
-    const msg =
-      "Discard changes? All changes you made to your TD will be lost.";
-    return window.confirm(msg);
-  }, [context.isModified]);
-
   const openFile = useCallback(async () => {
-    if (!verifyDiscard()) {
+    if (fileOperationPending.current) {
       return;
     }
 
+    fileOperationPending.current = true;
     try {
-      const res = await fileTdService.readFromFile();
-
-      const linkedFileName = `./${res.fileName}`;
-      let linkedTd: Record<string, any> = {};
-      linkedTd[linkedFileName] = res.fileHandle
-        ? res.fileHandle
-        : JSON.parse(res.td);
-
-      context.updateOfflineTD(res.td);
-      context.updateIsModified(false);
-
-      context.setFileHandle(res.fileHandle || res.fileName);
-      context.updateLinkedTd(linkedTd);
+      const { files, failedNames } = await fileTdService.readFromFiles(() =>
+        onFileLoadingChange(true)
+      );
+      context.openDocuments(files);
+      if (failedNames.length) {
+        setErrorDisplay({
+          state: true,
+          message: `Could not read: ${failedNames.join(", ")}`,
+        });
+      }
     } catch (error) {
-      const msg = "Opening a new TD was canceled or an error occured.";
+      if (error instanceof DOMException && error.name === "AbortError") return;
+
+      const msg = "Opening files failed.";
       console.error(msg, error);
       setErrorDisplay({
         state: true,
         message: msg,
       });
+    } finally {
+      fileOperationPending.current = false;
+      onFileLoadingChange(false);
     }
-  }, [context, verifyDiscard]);
+  }, [context, onFileLoadingChange]);
 
   const createNewFile = useCallback(async () => {
-    setIsLoading(true);
+    if (documentActionsDisabled || fileOperationPending.current) return;
+
+    fileOperationPending.current = true;
     try {
       const fileHandle = await fileTdService.saveToFile(
         context.name,
         undefined,
-        context.offlineTD
+        getEditorText?.() ?? context.offlineTD,
+        () => onFileLoadingChange(true)
       );
+      if (fileHandle === undefined) return;
       context.setFileHandle(fileHandle ?? context.fileHandle);
       context.updateIsModified(false);
     } catch (error) {
@@ -147,18 +152,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           "Didn't save TD. The action was either canceled or ran into an error.",
       });
     } finally {
-      setIsLoading(false);
+      fileOperationPending.current = false;
+      onFileLoadingChange(false);
     }
-  }, [context]);
-
-  const handleWithLoadingState = (func: () => Promise<any>) => {
-    return async () => {
-      setIsLoading(true);
-      const res = await func();
-      setIsLoading(false);
-      return res;
-    };
-  };
+  }, [context, documentActionsDisabled, getEditorText, onFileLoadingChange]);
 
   useEffect(() => {
     const shortcutHandler = (e: KeyboardEvent) => {
@@ -168,7 +165,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
       ) {
         e.preventDefault();
         e.stopPropagation();
-        handleWithLoadingState(createNewFile)();
+        createNewFile();
       }
       if (
         (window.navigator.platform.match("Mac") ? e.metaKey : e.ctrlKey) &&
@@ -176,7 +173,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
       ) {
         e.preventDefault();
         e.stopPropagation();
-        handleWithLoadingState(openFile)();
+        openFile();
       }
       if (
         (window.navigator.platform.match("Mac") ? e.metaKey : e.ctrlKey) &&
@@ -190,22 +187,24 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
     // Adding Eventlistener for shortcuts
     document.addEventListener("keydown", shortcutHandler, false);
-    window.onbeforeunload = function (event) {
-      var message =
-        "Important: Please click on 'Save' button to leave this page.";
-      if (typeof event == "undefined") {
-        event = window.event;
-      }
-      if (event) {
-        event.returnValue = message;
-      }
-      return message;
-    };
     return () => {
       //Remove Eventlistener for shortcuts before unmounting component
       document.removeEventListener("keydown", shortcutHandler, false);
     };
   }, [openFile, createNewFile]);
+
+  useEffect(() => {
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!context.hasOpenContent && !(getEditorText?.() ?? offlineTD)?.trim())
+        return;
+
+      event.preventDefault();
+      event.returnValue = true;
+    };
+
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [context.hasOpenContent, getEditorText, offlineTD]);
 
   const handleOpenConvertTmDialog = () => {
     convertTmDialog.current?.openModal();
@@ -279,10 +278,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
   return (
     <>
-      <header className="flex h-14 items-center justify-between bg-blue-500">
-        <div className="flex items-center">
+      <header className="flex h-16 shrink-0 items-center justify-between gap-2 bg-blue-500 px-2 shadow-md md:px-6">
+        <div className="flex shrink-0 items-center">
           <button
-            className="ml-4"
+            className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             onClick={() =>
               window.open(
                 "https://eclipse-editdor.github.io/editdor/",
@@ -290,36 +289,38 @@ const AppHeader: React.FC<AppHeaderProps> = ({
               )
             }
           >
-            <img className="min-w-36 max-w-36" src={editdorLogo} alt="LOGO" />
+            <img className="w-24 md:w-36" src={editdorLogo} alt="LOGO" />
           </button>
         </div>
 
-        <div className="flex items-center gap-4 pr-2">
-          {isLoading && <div className="app-header-spinner hidden md:block" />}
+        <div className="flex h-full min-w-0 items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:thin] [&>*]:shrink-0">
+          <Button onClick={openFile}>
+            <File />
+            <div className="text-xs">Open</div>
+          </Button>
 
-          <Button onClick={handleSendTD}>
+          <Button onClick={handleSendTD} disabled={documentActionsDisabled}>
             <Send />
             <div className="text-xs">Send TD</div>
           </Button>
 
-          <Button onClick={handleOpenContributeToCatalog}>
+          <Button
+            onClick={handleOpenContributeToCatalog}
+            disabled={documentActionsDisabled}
+          >
             <Share />
-            <div className="text-xs">Contribute to Catalog</div>
+            <div className="text-xs">Contribute</div>
           </Button>
 
-          <Button onClick={handleOpenShareDialog}>
+          <Button
+            onClick={handleOpenShareDialog}
+            disabled={documentActionsDisabled}
+          >
             <Link />
             <div className="text-xs">Share</div>
           </Button>
 
-          <div className="w-4" aria-hidden="true" />
-
-          <div className="hidden md:block">
-            <Button onClick={handleWithLoadingState(openFile)}>
-              <File />
-              <div className="text-xs">Open</div>
-            </Button>
-          </div>
+          <div className="mx-2 h-8 w-px bg-white/30" aria-hidden="true" />
 
           <Button onClick={handleOpenCreateTdDialog}>
             <FilePlus />
@@ -327,17 +328,22 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           </Button>
 
           {isThingModel(context.parsedTD) && (
-            <Button onClick={handleOpenConvertTmDialog}>
+            <Button
+              onClick={handleOpenConvertTmDialog}
+              disabled={documentActionsDisabled}
+            >
               <FileText />
               <div className="text-xs">To TD</div>
             </Button>
           )}
 
-          <Button onClick={handleWithLoadingState(createNewFile)}>
+          <Button onClick={createNewFile} disabled={documentActionsDisabled}>
             <Download />
             <div className="text-xs">Download</div>
           </Button>
-          <div className="w-4" aria-hidden="true" />
+
+          <div className="mx-2 h-8 w-px bg-white/30" aria-hidden="true" />
+
           <Button onClick={handleOpenSettingsDialog}>
             <Settings />
             <div className="text-xs">Settings</div>
@@ -364,6 +370,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({
         className="h-0"
         type="file"
         id="fileInput"
+        accept=".json,.jsonld"
+        multiple
         style={{ display: "none" }}
       />
       <a className="h-0" id="aDownload" href="/" style={{ display: "none" }} />

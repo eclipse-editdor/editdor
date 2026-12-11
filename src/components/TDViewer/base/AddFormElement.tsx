@@ -11,7 +11,8 @@
  * SPDX-License-Identifier: EPL-2.0 OR W3C-20150513
  ********************************************************************************/
 import React from "react";
-import { PlusCircle } from "react-feather";
+import { Plus } from "react-feather";
+import { focusRing, press } from "../viewerStyles";
 
 interface IAddFormElementProps {
   onClick: () => void;
@@ -20,15 +21,12 @@ interface IAddFormElementProps {
 const AddFormElement: React.FC<IAddFormElementProps> = ({ onClick }) => {
   return (
     <button
-      className="border-formBlue bg-formBlue flex min-h-10 w-full items-stretch rounded-md border-2 bg-opacity-75 pl-4"
+      type="button"
+      className={`border-tdv-line text-tdv-muted hover-fine:border-tdv-muted hover-fine:text-tdv-text flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed text-sm ${press} ${focusRing}`}
       onClick={onClick}
     >
-      <div className="flex items-center justify-center">
-        <PlusCircle color="white" size="20" />
-        <div className={`pl-2 text-center text-white`}>
-          Click to add Form...
-        </div>
-      </div>
+      <Plus size={14} aria-hidden="true" />
+      Add form
     </button>
   );
 };

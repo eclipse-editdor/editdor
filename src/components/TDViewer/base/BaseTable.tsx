@@ -342,24 +342,14 @@ const BaseTable = <T extends TableItem>({
 
     if (typeof value === "string") {
       return (
-        <div className="group relative">
-          <input
-            type="text"
-            value={value}
-            onChange={(e) => onCellClick?.(item, headerKey, e.target.value)}
-            onBlur={(e) => onCellClick?.(item, headerKey, e.target.value)}
-            className="w-full truncate border-none bg-gray-600 px-2 py-1 text-center text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            style={{
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-            title={value.length > 10 ? value : undefined}
-          />
-          <div className="absolute left-0 top-full mt-1 hidden w-max max-w-xs rounded bg-gray-700 px-2 py-1 text-sm text-white shadow-lg group-hover:block">
-            {value}
-          </div>
-        </div>
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onCellClick?.(item, headerKey, e.target.value)}
+          onBlur={(e) => onCellClick?.(item, headerKey, e.target.value)}
+          className="block h-full w-full truncate border-none bg-transparent px-2 text-center text-sm text-white focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
+          title={value.length > 10 ? value : undefined}
+        />
       );
     }
 
@@ -374,7 +364,8 @@ const BaseTable = <T extends TableItem>({
         ></IncrementButton>
       );
     }
-    return value;
+    const text = JSON.stringify(value);
+    return <span title={text}>{text}</span>;
   };
 
   return (
@@ -395,15 +386,14 @@ const BaseTable = <T extends TableItem>({
               {/* Table Head */}
               <thead>
                 <tr>
-                  {headers.map((header, index) => (
+                  {headers.map((header) => (
                     <th
                       key={`header-${header.key}`}
-                      className={`text-elevation-0-1 my-2.5 text-sm font-bold text-white ${
-                        index === 0
-                          ? "pl-5"
-                          : index === headers.length - 1
-                            ? "pr-5"
-                            : "px-5"
+                      scope="col"
+                      className={`text-elevation-0-1 py-2 text-sm font-bold text-white ${
+                        header.key === "propName"
+                          ? "px-1 text-left"
+                          : "px-5 text-center"
                       }`}
                     >
                       {header.text}
@@ -447,7 +437,7 @@ const BaseTable = <T extends TableItem>({
                   <tr>
                     <td
                       colSpan={headers.length}
-                      className={`flex items-end justify-center py-6 ${
+                      className={`py-6 text-center ${
                         contrast ? "bg-elevation-1-hover" : "bg-elevation-1"
                       }`}
                     >
