@@ -93,10 +93,16 @@ const Affordance: React.FC<IAffordanceProps> = ({
     useCopiedAffordanceFocus({ copiedToken });
   const section = sections[kind];
   const forms = separateForms(structuredClone(affordance.forms));
+  const propertyType =
+    kind === "property" && typeof affordance.type === "string"
+      ? affordance.type
+      : undefined;
   const attributes = buildAttributeListObject(
     {},
     affordance,
-    alreadyRenderedKeys
+    propertyType === undefined
+      ? alreadyRenderedKeys
+      : [...alreadyRenderedKeys, "type"]
   );
   const hasAttributes = Object.keys(attributes).length > 0;
 
@@ -181,13 +187,25 @@ const Affordance: React.FC<IAffordanceProps> = ({
         )}
       </summary>
       <div className="pb-4 pl-11 pr-4">
+        {propertyType !== undefined && (
+          <dl className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <dt className="text-xs font-medium uppercase text-tdv-muted">
+              Type
+            </dt>
+            <dd className="min-w-0 break-words font-mono text-sm font-semibold text-tdv-text">
+              {propertyType}
+            </dd>
+          </dl>
+        )}
         {hasAttributes && (
           <div className="-ml-4">
             <RenderedObject data={attributes} />
           </div>
         )}
         {(!readOnly || forms.length > 0) && (
-          <div className="pb-1.5 pt-3 [&>div]:items-center">
+          <div
+            className={`pb-1.5 pt-3 [&>div]:items-center ${propertyType !== undefined ? "mt-3 border-t border-tdv-line" : ""}`}
+          >
             <InfoIconWrapper tooltip={getFormsTooltipContent()} id={section}>
               <h4 className="text-xs font-medium uppercase tracking-wider text-tdv-muted">
                 Forms

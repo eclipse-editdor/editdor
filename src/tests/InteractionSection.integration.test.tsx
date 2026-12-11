@@ -232,7 +232,7 @@ describe("InteractionSection affordance flows", () => {
     ).toBeDisabled();
   });
 
-  test("puts Add form after existing forms in the expanded property", async () => {
+  test("shows the expanded property type above its forms and Add form", async () => {
     render(
       <TestContextProvider>
         <InteractionSection interaction="Properties" />
@@ -240,8 +240,13 @@ describe("InteractionSection affordance flows", () => {
     );
 
     fireEvent.click(screen.getByText("status"));
+    const type = screen.getByText("string", { selector: "dd" });
+    const formsHeading = screen.getByRole("heading", { name: "Forms" });
     const form = screen.getByText("https://mylamp.example.com/status");
     const addForm = await screen.findByRole("button", { name: "Add form" });
+    expect(type.compareDocumentPosition(formsHeading)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
     expect(form.compareDocumentPosition(addForm)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
     );
