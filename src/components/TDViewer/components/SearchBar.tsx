@@ -25,7 +25,7 @@ const SearchBar: React.FC<ISearchBarProps> = (props) => {
     <div className="relative min-w-0">
       <div
         aria-hidden="true"
-        className="text-tdv-input-icon pointer-events-none absolute inset-y-0 left-2.5 flex items-center"
+        className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-tdv-input-icon"
       >
         <Search size={14} />
       </div>
@@ -33,7 +33,7 @@ const SearchBar: React.FC<ISearchBarProps> = (props) => {
       <input
         type="search"
         autoComplete="off"
-        className="border-tdv-input-border bg-tdv-input text-tdv-input-text placeholder:text-tdv-input-placeholder focus-visible:outline-tdv-focus h-8 w-52 max-w-full rounded-lg border pl-8 pr-2.5 text-base focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 md:text-sm"
+        className="h-8 w-52 max-w-full rounded-lg border border-tdv-input-border bg-tdv-input pl-8 pr-2.5 text-base text-tdv-input-text placeholder:text-tdv-input-placeholder focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-tdv-focus md:text-sm"
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
         placeholder={props.placeholder}

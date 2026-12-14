@@ -109,7 +109,7 @@ const FormDetails: React.FC<IFormDetailsProps> = ({
   };
 
   return (
-    <div className="border-tdv-line bg-tdv-panel overflow-hidden rounded-lg border">
+    <div className="overflow-hidden rounded-lg border border-tdv-line bg-tdv-panel">
       <div className="flex min-h-10 items-center gap-3 py-1.5 pl-2 pr-1.5">
         {canInteract ? (
           <button
@@ -128,7 +128,7 @@ const FormDetails: React.FC<IFormDetailsProps> = ({
         <code className={rowAddress}>{form.href}</code>
 
         {form.contentType && (
-          <span className="text-tdv-muted max-w-[40%] shrink-0 truncate text-xs">
+          <span className="max-w-[40%] shrink-0 truncate text-xs text-tdv-muted">
             {form.contentType}
           </span>
         )}
@@ -168,13 +168,13 @@ const FormDetails: React.FC<IFormDetailsProps> = ({
       </div>
 
       {showWriteInput && (
-        <form onSubmit={handleFormSubmit} className="border-tdv-line border-t">
+        <form onSubmit={handleFormSubmit} className="border-t border-tdv-line">
           <input
             type="text"
             placeholder="Input a value and hit write..."
             value={writeContent}
             onChange={(e) => setWriteContent(e.target.value)}
-            className="text-tdv-text placeholder:text-tdv-input-placeholder w-full bg-transparent px-3 py-2 font-mono text-sm focus:outline-none"
+            className="w-full bg-transparent px-3 py-2 font-mono text-sm text-tdv-text placeholder:text-tdv-input-placeholder focus:outline-none"
           />
         </form>
       )}

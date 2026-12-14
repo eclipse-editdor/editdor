@@ -22,7 +22,7 @@ const AddFormElement: React.FC<IAddFormElementProps> = ({ onClick }) => {
   return (
     <button
       type="button"
-      className={`border-tdv-line text-tdv-muted hover-fine:border-tdv-muted hover-fine:text-tdv-text flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed text-sm ${press} ${focusRing}`}
+      className={`flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-tdv-line text-sm text-tdv-muted hover-fine:border-tdv-muted hover-fine:text-tdv-text ${press} ${focusRing}`}
       onClick={onClick}
     >
       <Plus size={14} aria-hidden="true" />

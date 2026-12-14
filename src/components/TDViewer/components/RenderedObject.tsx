@@ -45,7 +45,7 @@ const NestedEntry: React.FC<IEntryProps & { value: object }> = ({
       <dt>
         <button
           type="button"
-          className={`hover-fine:text-tdv-text flex items-center gap-1 rounded py-1 ${keyClass} ${focusRing}`}
+          className={`flex items-center gap-1 rounded py-1 hover-fine:text-tdv-text ${keyClass} ${focusRing}`}
           aria-expanded={isOpen}
           onClick={() => setIsOpen(!isOpen)}
         >
@@ -61,7 +61,7 @@ const NestedEntry: React.FC<IEntryProps & { value: object }> = ({
         </button>
       </dt>
       {isOpen && (
-        <dd className="border-tdv-line ml-[5px] border-l pl-3">
+        <dd className="ml-[5px] border-l border-tdv-line pl-3">
           <RenderedObject data={value} />
         </dd>
       )}

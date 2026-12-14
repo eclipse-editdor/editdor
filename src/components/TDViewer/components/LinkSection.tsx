@@ -275,7 +275,7 @@ const LinkSection: React.FC<any> = (props) => {
       </SectionHeader>
       {representationFormat === "graph" && (
         <div
-          className="border-tdv-line bg-tdv-panel overflow-auto rounded-xl border p-4"
+          className="overflow-auto rounded-xl border border-tdv-line bg-tdv-panel p-4"
           id="tdGraph"
         ></div>
       )}

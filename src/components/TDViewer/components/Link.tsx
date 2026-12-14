@@ -54,7 +54,7 @@ const Link: React.FC<any> = (props) => {
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className={`${rowAddress} decoration-tdv-line hover-fine:decoration-tdv-muted rounded underline underline-offset-4 ${focusRing}`}
+          className={`${rowAddress} rounded underline decoration-tdv-line underline-offset-4 hover-fine:decoration-tdv-muted ${focusRing}`}
         >
           {href}
         </a>
