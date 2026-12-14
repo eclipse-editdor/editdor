@@ -60,6 +60,8 @@ const BREAKPOINTS = {
 };
 const STACKED_PANES_QUERY = "(width < 768px)";
 const PANE_ORDER_KEY = "editdor.paneOrder";
+const VIEWER_WIDTH_RATIO_KEY = "editdor.viewerWidthRatio";
+const VIEWER_HEIGHT_RATIO_KEY = "editdor.viewerHeightRatio";
 
 const App = () => {
   const context = useContext(ediTDorContext);
@@ -309,10 +311,88 @@ const App = () => {
     const divider = dividerRef.current;
     if (!divider) return;
 
-    const handleDividerClick = () => swapPanes(true);
-    divider.addEventListener("bar:click", handleDividerClick);
-    return () => divider.removeEventListener("bar:click", handleDividerClick);
-  }, [swapPanes]);
+    let mouseDragActive = false;
+    const handleMouseDown = (event: MouseEvent) => {
+      mouseDragActive = event.button === 0;
+    };
+    const handleDragStatus = (event: Event) => {
+      if (!(event as CustomEvent<{ isActive: boolean }>).detail.isActive) {
+        mouseDragActive = false;
+      }
+    };
+    const recoverRelease = () => {
+      if (!mouseDragActive) return;
+
+      mouseDragActive = false;
+      document.dispatchEvent(new MouseEvent("mouseup"));
+    };
+    const handleMouseMove = (event: MouseEvent) => {
+      if ((event.buttons & 1) === 0) recoverRelease();
+    };
+
+    divider.addEventListener("mousedown", handleMouseDown, true);
+    divider.addEventListener("bar:status-change", handleDragStatus);
+    document.addEventListener("mousemove", handleMouseMove, true);
+    window.addEventListener("blur", recoverRelease);
+    return () => {
+      divider.removeEventListener("mousedown", handleMouseDown, true);
+      divider.removeEventListener("bar:status-change", handleDragStatus);
+      document.removeEventListener("mousemove", handleMouseMove, true);
+      window.removeEventListener("blur", recoverRelease);
+    };
+  }, [stackedPanes]);
+
+  const paneDimension = stackedPanes ? "height" : "width";
+  const paneRatioKey = stackedPanes
+    ? VIEWER_HEIGHT_RATIO_KEY
+    : VIEWER_WIDTH_RATIO_KEY;
+
+  const savePanePosition = () => {
+    const viewerSize =
+      viewerSectionRef.current?.getBoundingClientRect()[paneDimension];
+    const editorSize =
+      editorSectionRef.current?.getBoundingClientRect()[paneDimension];
+    if (viewerSize === undefined || editorSize === undefined) return;
+
+    const availableSize = viewerSize + editorSize;
+    if (availableSize <= 0) return;
+
+    try {
+      localStorage.setItem(paneRatioKey, String(viewerSize / availableSize));
+    } catch {
+      return;
+    }
+  };
+
+  useLayoutEffect(() => {
+    if (swapPositions.current) return;
+
+    const resizer = resizerRef.current;
+    const containerSize =
+      containerRef.current?.getBoundingClientRect()[paneDimension];
+    const dividerSize =
+      dividerRef.current?.getBoundingClientRect()[paneDimension];
+    if (!resizer || !containerSize || dividerSize === undefined) return;
+
+    let viewerRatio: number;
+    try {
+      const savedRatio = localStorage.getItem(paneRatioKey);
+      if (!savedRatio?.trim()) return;
+      viewerRatio = Number(savedRatio);
+    } catch {
+      return;
+    }
+    if (!(viewerRatio >= 0 && viewerRatio <= 1)) return;
+
+    const availableSize = containerSize - dividerSize;
+    if (availableSize <= 0) return;
+
+    const sizes = resizer.getResizer();
+    sizes.resizeSection(0, {
+      toSize: availableSize * (viewerFirst ? viewerRatio : 1 - viewerRatio),
+    });
+    resizer.applyResizer(sizes);
+  }, [paneDimension, paneRatioKey, viewerFirst]);
 
   useLayoutEffect(() => {
     if (!swapPositions.current) return;
@@ -325,7 +405,7 @@ const App = () => {
       const dimension = resizer.config.vertical ? "height" : "width";
       const size = firstPane?.getBoundingClientRect()[dimension];
       resizer.init(containerRef.current);
-      if (size) {
+      if (size !== undefined) {
         const sizes = resizer.getResizer();
         sizes.resizeSection(0, { toSize: size });
         resizer.applyResizer(sizes);
@@ -522,25 +602,30 @@ const App = () => {
           ref={containerRef}
           columnResizerRef={resizerRef}
           vertical={stackedPanes}
+          afterResizing={savePanePosition}
           className="h-full bg-[#1e1e1e]"
         >
           {viewerFirst ? viewerPane : editorPane}
           <Bar
             ref={dividerRef}
-            size={7.5}
-            className="group z-10 cursor-row-resize touch-none bg-gray-300 hover:bg-gray-700 md:cursor-col-resize"
+            size={14}
+            className="group z-10 grid cursor-row-resize touch-none place-items-center md:cursor-col-resize"
           >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none h-[7.5px] w-full bg-gray-300 group-hover:bg-gray-700 md:h-full md:w-[7.5px]"
+            />
             <button
               type="button"
               aria-label="Swap editor and viewer"
               title="Swap editor and viewer"
-              onClick={(event) => {
-                if (event.detail === 0) swapPanes(false);
-              }}
-              className="absolute left-1/2 top-1/2 z-10 grid h-5 w-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-gray-400 bg-gray-100 text-gray-950 opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 [@media(hover:hover)]:group-hover:opacity-100"
+              onMouseDownCapture={(event) => event.stopPropagation()}
+              onTouchStartCapture={(event) => event.stopPropagation()}
+              onClick={(event) => swapPanes(event.detail !== 0)}
+              className="absolute left-1/2 top-1/2 z-10 grid h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-gray-400 bg-gray-100 text-gray-950 opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:none)]:opacity-100"
             >
               <Repeat
-                size={12}
+                size={10}
                 className="rotate-90 md:rotate-0"
                 aria-hidden="true"
               />

@@ -18,6 +18,7 @@ import {
   fireEvent,
   waitFor,
 } from "@testing-library/react";
+import type { ColumnResizer } from "@column-resizer/react";
 import { useContext } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import App from "../App";
@@ -71,11 +72,50 @@ vi.mock("../share", () => ({
 }));
 
 vi.mock("@column-resizer/react", async () => {
-  const { forwardRef } = await import("react");
+  const { forwardRef, useEffect, useImperativeHandle, useRef } =
+    await import("react");
+  type SplitterProps = React.ComponentProps<
+    typeof import("@column-resizer/react").Container
+  >;
   const Pane = forwardRef<HTMLDivElement, React.PropsWithChildren>(
     ({ children }, ref) => <div ref={ref}>{children}</div>
   );
-  return { Container: Pane, Section: Pane, Bar: Pane };
+  const Container = forwardRef<HTMLDivElement, SplitterProps>(
+    ({ afterResizing, children, columnResizerRef }, ref) => {
+      const containerRef = useRef<HTMLDivElement>(null);
+      useImperativeHandle(ref, () => containerRef.current!);
+      useImperativeHandle(
+        columnResizerRef,
+        () => splitter.resizer as unknown as ColumnResizer
+      );
+      useEffect(() => {
+        const container = containerRef.current;
+        if (!afterResizing) return;
+        container?.addEventListener("column:after-resizing", afterResizing);
+        return () =>
+          container?.removeEventListener(
+            "column:after-resizing",
+            afterResizing
+          );
+      }, [afterResizing]);
+
+      return <div ref={containerRef}>{children}</div>;
+    }
+  );
+  return { Container, Section: Pane, Bar: Pane };
+});
+
+const splitter = vi.hoisted(() => {
+  const sizes = { resizeSection: vi.fn() };
+  return {
+    sizes,
+    resizer: {
+      config: { vertical: false },
+      init: vi.fn(),
+      getResizer: vi.fn(() => sizes),
+      applyResizer: vi.fn(),
+    },
+  };
 });
 
 vi.mock("../components/Dialogs/ConvertTmDialog", async () => {
@@ -187,7 +227,7 @@ afterEach(() => {
   window.history.replaceState({}, "", "/");
 });
 
-test("swaps the mounted panes on divider activation and keyboard clicks", () => {
+test("swaps the mounted panes only through the divider icon", () => {
   render(<App />);
 
   const editor = screen.getByTestId("offline-td");
@@ -201,6 +241,17 @@ test("swaps the mounted panes on divider activation and keyboard clicks", () => 
   expect(divider.nextElementSibling).toContainElement(editor);
   expect(localStorage.getItem("editdor.paneOrder")).toBe("viewer-first");
   fireEvent(divider, new CustomEvent("bar:click"));
+  expect(divider.previousElementSibling).toContainElement(viewer);
+  expect(divider.nextElementSibling).toContainElement(editor);
+
+  const startResize = vi.fn();
+  divider.addEventListener("mousedown", startResize);
+  divider.addEventListener("touchstart", startResize);
+  fireEvent.mouseDown(swapButton);
+  fireEvent.touchStart(swapButton);
+  expect(startResize).not.toHaveBeenCalled();
+
+  fireEvent.click(swapButton, { detail: 1 });
   expect(divider.previousElementSibling).toContainElement(editor);
   expect(divider.nextElementSibling).toContainElement(viewer);
   expect(localStorage.getItem("editdor.paneOrder")).toBe("editor-first");
@@ -209,6 +260,65 @@ test("swaps the mounted panes on divider activation and keyboard clicks", () => 
   expect(divider.previousElementSibling).toContainElement(viewer);
   expect(divider.nextElementSibling).toContainElement(editor);
 });
+
+test("keeps the editor collapsed when swapping it to the left", () => {
+  render(<App />);
+
+  const swapButton = screen.getByRole("button", {
+    name: "Swap editor and viewer",
+  });
+  const divider = swapButton.parentElement!;
+  const editorPane = divider.nextElementSibling!;
+  vi.spyOn(editorPane, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, 0, 0, 600)
+  );
+
+  fireEvent.click(swapButton, { detail: 1 });
+
+  expect(divider.previousElementSibling).toBe(editorPane);
+  expect(splitter.sizes.resizeSection).toHaveBeenCalledWith(0, { toSize: 0 });
+  expect(splitter.resizer.applyResizer).toHaveBeenCalledWith(splitter.sizes);
+});
+
+test.each(["header hover", "window blur"])(
+  "ends an interrupted divider drag on %s without swapping panes",
+  (interruption) => {
+    render(<App />);
+
+    const divider = screen.getByRole("button", {
+      name: "Swap editor and viewer",
+    }).parentElement!;
+    const header = screen.getByRole("banner");
+    const release = vi.fn(() =>
+      fireEvent(divider, new CustomEvent("bar:click"))
+    );
+    document.addEventListener("mouseup", release);
+
+    try {
+      fireEvent.mouseMove(header, { buttons: 0 });
+      expect(release).not.toHaveBeenCalled();
+
+      fireEvent.mouseDown(divider, { button: 0, buttons: 1 });
+      fireEvent.mouseMove(header, { buttons: 1 });
+      expect(release).not.toHaveBeenCalled();
+
+      if (interruption === "window blur") {
+        fireEvent.blur(window);
+      } else {
+        fireEvent.mouseMove(header, { buttons: 0 });
+      }
+
+      expect(release).toHaveBeenCalledTimes(1);
+      expect(divider.previousElementSibling).toContainElement(
+        screen.getByText("TDViewer")
+      );
+      fireEvent.mouseMove(header, { buttons: 0 });
+      expect(release).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener("mouseup", release);
+    }
+  }
+);
 
 test("restores the saved pane order on mount", () => {
   localStorage.setItem("editdor.paneOrder", "editor-first");
@@ -221,6 +331,91 @@ test("restores the saved pane order on mount", () => {
     screen.getByTestId("offline-td")
   );
 });
+
+test.each([
+  {
+    axis: "width",
+    editorSize: 300,
+    paneOrder: "editor-first",
+    firstPaneSize: 360,
+  },
+  { axis: "width", editorSize: 0, paneOrder: "editor-first", firstPaneSize: 0 },
+  {
+    axis: "width",
+    editorSize: 0,
+    paneOrder: "viewer-first",
+    firstPaneSize: 1200,
+  },
+  {
+    axis: "height",
+    editorSize: 300,
+    paneOrder: "viewer-first",
+    firstPaneSize: 420,
+  },
+  {
+    axis: "height",
+    editorSize: 0,
+    paneOrder: "editor-first",
+    firstPaneSize: 0,
+  },
+])(
+  "restores the divider after remounting with $paneOrder and editor $axis $editorSize",
+  ({ axis, editorSize, paneOrder, firstPaneSize }) => {
+    const stacked = axis === "height";
+    if (stacked) {
+      localStorage.setItem("editdor.viewerWidthRatio", "0.4");
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: query === "(width < 768px)",
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+    }
+
+    const { unmount } = render(<App />);
+    const divider = screen.getByRole("button", {
+      name: "Swap editor and viewer",
+    }).parentElement!;
+    const container = divider.parentElement!;
+
+    vi.spyOn(
+      divider.previousElementSibling!,
+      "getBoundingClientRect"
+    ).mockReturnValue(new DOMRect(0, 0, 700, 700));
+    vi.spyOn(
+      divider.nextElementSibling!,
+      "getBoundingClientRect"
+    ).mockReturnValue(
+      new DOMRect(0, 0, stacked ? 700 : editorSize, editorSize)
+    );
+    fireEvent(container, new Event("column:after-resizing"));
+    if (stacked) {
+      expect(localStorage.getItem("editdor.viewerWidthRatio")).toBe("0.4");
+    }
+    unmount();
+
+    localStorage.setItem("editdor.paneOrder", paneOrder);
+    const measure = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.children.length === 3
+          ? new DOMRect(0, 0, 1208, 608)
+          : new DOMRect(0, 0, 8, 8);
+      });
+    try {
+      render(<App />);
+      expect(splitter.sizes.resizeSection).toHaveBeenCalledTimes(1);
+      expect(splitter.sizes.resizeSection.mock.calls[0][0]).toBe(0);
+      expect(splitter.sizes.resizeSection.mock.calls[0][1].toSize).toBeCloseTo(
+        firstPaneSize
+      );
+      expect(splitter.resizer.applyResizer).toHaveBeenCalledWith(
+        splitter.sizes
+      );
+    } finally {
+      measure.mockRestore();
+    }
+  }
+);
 
 test("stays idle while the fallback file picker is open or canceled", async () => {
   render(<App />);
