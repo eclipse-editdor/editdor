@@ -116,21 +116,6 @@ const updateOfflineTDReducer = (
     // If the user writes a Thing description without the wizard, we save it in linkedTd
     const href = parsedTD?.title ?? "ediTDor Thing";
     linkedTd = { [href]: parsedTD };
-  } else if (linkedTd && typeof state.fileHandle !== "object") {
-    if (document.getElementById("linkedTd")) {
-      const linkedTdElement = document.getElementById(
-        "linkedTd"
-      ) as HTMLInputElement | null;
-      const href = linkedTdElement?.value || "";
-      if (href === "") {
-        linkedTd = {
-          ...linkedTd,
-          [parsedTD?.title || "ediTDor Thing"]: parsedTD,
-        };
-      } else {
-        linkedTd = { ...linkedTd, [href]: parsedTD };
-      }
-    }
   }
 
   return {
@@ -225,26 +210,9 @@ const removeLinkReducer = (index: number, state: EditorState): EditorState => {
     alert("Sorry we were unable to delete the Link.");
   }
 
-  let linkedTd = state.linkedTd;
-  if (linkedTd && typeof state.fileHandle !== "object") {
-    // TODO: get rid of document.getElement check here
-    if (document.getElementById("linkedTd")) {
-      const linkedTdElement = document.getElementById(
-        "linkedTd"
-      ) as HTMLInputElement | null;
-      let href = linkedTdElement ? linkedTdElement.value : "";
-      if (href === "") {
-        linkedTd[td["title"] || "ediTDor Thing"] = td;
-      } else {
-        linkedTd[href] = td;
-      }
-    }
-  }
-
   return {
     ...state,
     offlineTD: JSON.stringify(td, null, 2),
-    linkedTd: linkedTd,
     parsedTD: td,
   };
 };

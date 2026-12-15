@@ -12,7 +12,6 @@
  ********************************************************************************/
 import Editor, { OnChange } from "@monaco-editor/react";
 import React, {
-  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -20,7 +19,6 @@ import React, {
   useMemo,
 } from "react";
 import ediTDorContext, { defaultContext } from "../../context/ediTDorContext";
-import { changeBetweenTd } from "../../utils/tdOperations";
 import type { editor } from "monaco-editor";
 
 type SchemaMapMessage = Map<string, Record<string, unknown>>;
@@ -156,11 +154,6 @@ const JsonEditor: React.FC<JsonEditorProps> = ({
     onEmptyChange?.(!offlineTD.trim());
   }, [offlineTD, onEmptyChange]);
 
-  const linkedOptions = Object.entries(context.linkedTd ?? {}).filter(
-    ([, value]) =>
-      value?.kind === "file" || (value && Object.keys(value).length > 0)
-  );
-
   useEffect(() => {
     const currentEditor = editorInstance.current;
     if (!currentEditor) {
@@ -196,11 +189,6 @@ const JsonEditor: React.FC<JsonEditorProps> = ({
     } catch {}
   }, [jsonIndentation]);
 
-  const changeLinkedTd = async () => {
-    let href = (document.getElementById("linkedTd") as HTMLSelectElement).value;
-    changeBetweenTd(context, href);
-  };
-
   const beforeMount = (monaco: typeof import("monaco-editor")) => {
     monaco.languages.json.jsonDefaults.setDiagnosticsOptions({
       validate: true,
@@ -224,24 +212,6 @@ const JsonEditor: React.FC<JsonEditorProps> = ({
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      {offlineTD && linkedOptions.length > 0 && (
-        <div className="flex min-h-8 shrink-0 items-center border-b border-[#333333] bg-[#1e1e1e] px-4">
-          <select
-            key={activeDocumentId}
-            name="linkedTd"
-            id="linkedTd"
-            aria-label="Select Thing Description"
-            className="w-1/2 max-w-md cursor-pointer truncate rounded-md border border-[#3c3c3c] bg-[#252526] px-3 py-1.5 text-sm font-medium text-white transition-colors hover:border-[#5a5a5a] focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            onChange={() => changeLinkedTd()}
-          >
-            {linkedOptions.map(([href]) => (
-              <option value={href} key={href}>
-                {href}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
       <div className="min-h-0 w-full flex-1">
         <Editor
           loading={null}
