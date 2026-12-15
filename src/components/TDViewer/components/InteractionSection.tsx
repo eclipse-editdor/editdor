@@ -538,8 +538,8 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
                 </p>
                 <p className="mt-1">
                   First error in property name{" "}
-                  <span className="font-semibold">{summary.firstError.id}</span>:{" "}
-                  {summary.firstError.message}
+                  <span className="font-semibold">{summary.firstError.id}</span>
+                  : {summary.firstError.message}
                 </p>
               </div>
               <button

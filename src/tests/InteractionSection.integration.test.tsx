@@ -266,7 +266,10 @@ describe("InteractionSection affordance flows", () => {
 
     rerender(
       renderProperties(
-        JSON.stringify({ ...THING_DESCRIPTION_LAMP_JSON, title: "Updated lamp" })
+        JSON.stringify({
+          ...THING_DESCRIPTION_LAMP_JSON,
+          title: "Updated lamp",
+        })
       )
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
