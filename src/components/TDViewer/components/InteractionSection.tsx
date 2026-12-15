@@ -11,7 +11,7 @@
  * SPDX-License-Identifier: EPL-2.0 OR W3C-20150513
  ********************************************************************************/
 
-import React, { useContext, useState, useMemo, useRef } from "react";
+import React, { useContext, useEffect, useState, useMemo, useRef } from "react";
 import ediTDorContext from "../../../context/ediTDorContext";
 import AddActionDialog from "../../Dialogs/AddActionDialog";
 import AddEventDialog from "../../Dialogs/AddEventDialog";
@@ -41,7 +41,7 @@ import type {
 } from "wot-thing-description-types";
 import { getLocalStorage } from "../../../services/localStorage";
 import { readAllReadablePropertyForms } from "../../../services/thingsApiService";
-import { AlertTriangle, Plus } from "react-feather";
+import { AlertTriangle, Plus, X } from "react-feather";
 import { getErrorSummary } from "../../../utils/arrays";
 import { copyAffordance } from "../../../utils/copyAffordance";
 import type { IInteractionAffordance } from "../../../types/form";
@@ -110,8 +110,19 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
   >({});
 
   const [isTestingAll, setIsTestingAll] = useState(false);
+  const [isPreviewAlertDismissed, setIsPreviewAlertDismissed] = useState(false);
+  const previewRevision = useRef(0);
   const [copiedAffordance, setCopiedAffordance] =
     useState<ICopiedAffordanceTarget | null>(null);
+
+  useEffect(() => {
+    setPropertyResponseMap({});
+    setIsTestingAll(false);
+    setIsPreviewAlertDismissed(false);
+    return () => {
+      previewRevision.current += 1;
+    };
+  }, [context.offlineTD]);
 
   const interaction = props.interaction.toLowerCase() as InteractionKey;
   const query = filter.trim().toLowerCase();
@@ -248,6 +259,7 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
     [key: string]: any;
   }): Promise<{ value: string; error: string }> => {
     const index = extractIndexFromId(item.id);
+    const revision = previewRevision.current;
 
     const tdSource =
       Object.keys(northboundConnection.northboundTd).length > 0 && isBaseModbus
@@ -264,11 +276,17 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
       const outcome = res.err
         ? { value: "", error: res.err.message }
         : { value: res.result, error: "" };
-      setPropertyResponseMap((prev) => ({ ...prev, [item.id]: outcome }));
+      if (revision === previewRevision.current) {
+        setPropertyResponseMap((prev) => ({ ...prev, [item.id]: outcome }));
+        if (outcome.error) setIsPreviewAlertDismissed(false);
+      }
       return outcome;
-    } catch (e: any) {
+    } catch {
       const outcome = { value: "", error: "Read property failed" };
-      setPropertyResponseMap((prev) => ({ ...prev, [item.id]: outcome }));
+      if (revision === previewRevision.current) {
+        setPropertyResponseMap((prev) => ({ ...prev, [item.id]: outcome }));
+        setIsPreviewAlertDismissed(false);
+      }
       return outcome;
     }
   };
@@ -298,31 +316,42 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
     readableItems: ReturnType<typeof getReadablePropertyRows>
   ) => {
     if (interaction !== "properties" || modeView !== "table") return;
+    const revision = previewRevision.current;
     setIsTestingAll(true);
-    let resMap: Record<string, { value: string; error: string }> = {};
     try {
       const tdSource =
         Object.keys(northboundConnection.northboundTd).length > 0 &&
         isBaseModbus
           ? (northboundConnection.northboundTd as ThingDescription)
           : td;
-      resMap = await readAllReadablePropertyForms(
+      const results = await readAllReadablePropertyForms(
         tdSource,
         readableItems.map((r) => ({ id: r.id, propName: r.propName })),
         getLocalStorage("valuePath") ?? ""
       );
-      setPropertyResponseMap((prev) => ({ ...prev, ...resMap }));
-    } catch (e: any) {
+      if (revision !== previewRevision.current) return;
+      setPropertyResponseMap((prev) => {
+        const next = { ...prev, ...results };
+        delete next._error;
+        return next;
+      });
+    } catch (error) {
+      if (revision !== previewRevision.current) return;
       setPropertyResponseMap((prev) => ({
         ...prev,
-        ...resMap,
         _error: {
           value: "",
-          error: e?.message || "Unknown error",
+          error:
+            error instanceof Error
+              ? error.message || "Unknown error"
+              : "Unknown error",
         },
       }));
     } finally {
-      setIsTestingAll(false);
+      if (revision === previewRevision.current) {
+        setIsTestingAll(false);
+        setIsPreviewAlertDismissed(false);
+      }
     }
   };
 
@@ -500,17 +529,28 @@ const InteractionSection: React.FC<IInteractionSectionProps> = (props) => {
               {isTestingAll ? "Testing..." : "Preview All Values"}
             </button>
           </div>
-          {summary.errorCount > 0 && (
-            <div className="mt-4 rounded-lg bg-tdv-danger-soft p-3 text-sm text-tdv-text">
-              <p className="font-medium text-tdv-danger">
-                Found {summary.errorCount} error
-                {summary.errorCount > 1 ? "s" : ""}
-              </p>
-              <p className="mt-1">
-                First error in property name{" "}
-                <span className="font-semibold">{summary.firstError.id}</span>:{" "}
-                {summary.firstError.message}
-              </p>
+          {!isPreviewAlertDismissed && summary.errorCount > 0 && (
+            <div className="mt-4 flex items-start justify-between gap-2 rounded-lg bg-tdv-danger-soft p-3 text-sm text-tdv-text">
+              <div role="alert">
+                <p className="font-medium text-tdv-danger">
+                  Found {summary.errorCount} error
+                  {summary.errorCount > 1 ? "s" : ""}
+                </p>
+                <p className="mt-1">
+                  First error in property name{" "}
+                  <span className="font-semibold">{summary.firstError.id}</span>:{" "}
+                  {summary.firstError.message}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss preview errors"
+                title="Dismiss preview errors"
+                className={iconButton}
+                onClick={() => setIsPreviewAlertDismissed(true)}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
             </div>
           )}
         </>

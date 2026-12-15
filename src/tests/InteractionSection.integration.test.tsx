@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -230,6 +231,76 @@ describe("InteractionSection affordance flows", () => {
     expect(
       screen.getByRole("button", { name: "Preview All Values" })
     ).toBeDisabled();
+  });
+
+  test("dismisses preview errors and clears them when the TD changes", async () => {
+    const renderProperties = (offlineTD: string) => (
+      <ediTDorContext.Provider value={createContextValue({ offlineTD })}>
+        <InteractionSection interaction="Properties" />
+      </ediTDorContext.Provider>
+    );
+    const { rerender } = render(
+      renderProperties(THING_DESCRIPTION_LAMP_V_STRING)
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    const previewAll = screen.getByRole("button", {
+      name: "Preview All Values",
+    });
+    readProperty.mockRejectedValueOnce(new Error("Preview unavailable"));
+    fireEvent.click(previewAll);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Read property failed"
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dismiss preview errors" })
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    readProperty.mockRejectedValueOnce(new Error("Preview still unavailable"));
+    fireEvent.click(previewAll);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Read property failed"
+    );
+
+    rerender(
+      renderProperties(
+        JSON.stringify({ ...THING_DESCRIPTION_LAMP_JSON, title: "Updated lamp" })
+      )
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(previewAll).toBeEnabled();
+  });
+
+  test("ignores a preview error that arrives after the TD changes", async () => {
+    let rejectRead: (error: Error) => void = () => undefined;
+    readProperty.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        rejectRead = reject;
+      })
+    );
+    const renderProperties = (title: string) => (
+      <ediTDorContext.Provider
+        value={createContextValue({
+          offlineTD: JSON.stringify({ ...THING_DESCRIPTION_LAMP_JSON, title }),
+        })}
+      >
+        <InteractionSection interaction="Properties" />
+      </ediTDorContext.Provider>
+    );
+    const { rerender } = render(renderProperties("Original lamp"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview All Values" }));
+    await waitFor(() => expect(readProperty).toHaveBeenCalled());
+
+    rerender(renderProperties("Updated lamp"));
+    expect(
+      screen.getByRole("button", { name: "Preview All Values" })
+    ).toBeEnabled();
+    await act(async () => rejectRead(new Error("Old preview unavailable")));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   test("shows the expanded property type above its forms and Add form", async () => {
