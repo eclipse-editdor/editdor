@@ -11,13 +11,7 @@
  * SPDX-License-Identifier: EPL-2.0 OR W3C-20150513
  ********************************************************************************/
 import Editor, { OnChange } from "@monaco-editor/react";
-import React, {
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  useMemo,
-} from "react";
+import React, { useContext, useEffect, useRef, useState, useMemo } from "react";
 import ediTDorContext, { defaultContext } from "../../context/ediTDorContext";
 import type { editor } from "monaco-editor";
 
