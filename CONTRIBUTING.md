@@ -44,3 +44,15 @@ Thus, before your contribution can be accepted by the project team, contributors
 
 For more information, please see the Eclipse Committer Handbook:
 https://www.eclipse.org/projects/handbook/#resources-commit
+
+## Publishing the TDViewer package
+
+The read-only viewer is published to npm as `@editdor/viewer` from `packages/td-viewer`. It is built from this repository, so run these commands from the repository root:
+
+1. Confirm you have publish access to the `@editdor` scope. Set a new version in `packages/td-viewer/package.json` before each release; npm won't let you publish the same name and version twice.
+2. Install and build with `yarn install --frozen-lockfile` and `yarn build:viewer`.
+3. Preview the tarball with `npm pack ./packages/td-viewer --dry-run`. It should contain the built JavaScript, CSS, public type declaration, license, manifest, and the package README.
+4. Sign in with `npm login`. Preview publication with `npm publish ./packages/td-viewer --dry-run`.
+5. Publish with `npm publish ./packages/td-viewer`. The package manifest sets public access. Complete any authentication prompt in your terminal.
+
+Publish `packages/td-viewer`, not the private editor app at the repository root.
