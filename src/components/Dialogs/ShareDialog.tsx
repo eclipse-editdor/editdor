@@ -70,7 +70,7 @@ const ShareDialog = forwardRef((_, ref) => {
         leftButton={"Okay"}
         rightButton={"Open in Playground"}
         onHandleEventRightButton={() => {
-          window.open(`https://playground.thingweb.io//#${compressedTd}`);
+          window.open(`https://playground.thingweb.io/#${compressedTd}`);
           close();
         }}
         children={child}
