@@ -5,12 +5,12 @@ A read-only React 18 component for displaying a parsed Web of Things Thing Descr
 ## Install
 
 ```sh
-npm install @bobur_2/td-viewer
+npm install @editdor/viewer
 ```
 
 ```tsx
-import { TDViewer } from "@bobur_2/td-viewer";
-import "@bobur_2/td-viewer/style.css";
+import { TDViewer } from "@editdor/viewer";
+import "@editdor/viewer/style.css";
 
 export function ViewerPage() {
   return (
@@ -26,7 +26,7 @@ export function ViewerPage() {
 }
 ```
 
-`TDViewerProps` is exported for TypeScript consumers. The package uses ESM and expects `react` and `react-dom` 18 in the consumer project. Import the package stylesheet once in the host app.
+`TDViewerProps` is exported for TypeScript consumers. The package uses ESM and declares `react` and `react-dom` `^18.2.0` as peer dependencies. Import the package stylesheet once in the host app.
 
 ## Theming
 
@@ -92,10 +92,10 @@ Keep the mapping the same for light and dark. When your app changes its palette 
 
 Run these commands from the repository root:
 
-1. Confirm you have publish access to the `@bobur_2` scope. Set a new version before each release; npm won't let you publish the same name and version twice.
+1. Confirm you have publish access to the `@editdor` scope. Set a new version before each release; npm won't let you publish the same name and version twice.
 2. Install and build with `yarn install --frozen-lockfile` and `yarn build:viewer`.
 3. Preview the tarball with `npm pack ./packages/td-viewer --dry-run`. It should contain the built JavaScript, CSS, public type declaration, license, manifest, and this README.
-4. Sign in with `npm login`. Preview publication with `npm publish ./packages/td-viewer --access public --dry-run`.
-5. Publish with `npm publish ./packages/td-viewer --access public`. Complete any authentication prompt in your terminal.
+4. Sign in with `npm login`. Preview publication with `npm publish ./packages/td-viewer --dry-run`.
+5. Publish with `npm publish ./packages/td-viewer`. The package manifest sets public access. Complete any authentication prompt in your terminal.
 
 Publish `packages/td-viewer`, not the private editor app at the repository root.
