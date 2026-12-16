@@ -110,6 +110,12 @@ export const THING_MODEL_WITH_MODBUS_JSON = {
 export const createContextValue = (
   overrides: Partial<IEdiTDorContext> = {}
 ): IEdiTDorContext => ({
+  activeDocumentId: 0,
+  documentTabs: [],
+  hasOpenContent: false,
+  openDocuments: vi.fn(),
+  selectDocument: vi.fn(),
+  closeDocument: vi.fn(),
   offlineTD: "",
   isValidJSON: true,
   parsedTD: {},

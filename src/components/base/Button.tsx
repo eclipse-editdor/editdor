@@ -14,12 +14,18 @@
 interface IButtonProps {
   onClick: () => void;
   children: React.ReactNode;
+  disabled?: boolean;
 }
 
-const Button: React.FC<IButtonProps> = ({ onClick, children }) => {
+const Button: React.FC<IButtonProps> = ({ onClick, children, disabled }) => {
   return (
-    <button className="min-w-8 text-white hover:opacity-50" onClick={onClick}>
-      <div className="flex flex-col items-center justify-center gap-0.5">
+    <button
+      type="button"
+      className="min-w-16 rounded-md px-2.5 py-1.5 text-white transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 enabled:hover:bg-white/15 enabled:active:bg-white/25 disabled:opacity-50"
+      onClick={onClick}
+      disabled={disabled}
+    >
+      <div className="flex flex-col items-center justify-center gap-1 whitespace-nowrap [&>svg]:h-5 [&>svg]:w-5">
         {children}
       </div>
     </button>

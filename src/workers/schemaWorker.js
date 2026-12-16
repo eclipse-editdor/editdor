@@ -19,31 +19,24 @@ import {
 
 import { isThingModel } from "../utils/tdOperations";
 
-// If the JSON sent to the worker is faulty it returns the last valid schema map.
-let lastSentSchemaMap = new Map();
-
 const tdSchema =
   "https://raw.githubusercontent.com/w3c/wot-resources/refs/heads/main/td/v1.1/validation/td-json-schema-validation.json";
 const tmSchema =
   "https://raw.githubusercontent.com/w3c/wot-resources/refs/heads/main/td/v1.1/validation/tm-json-schema-validation.json";
 
 self.onmessage = async (message) => {
-  // Check that prevents messages sent from webpack and react scripts to be executed.
-  // Not sure why this is happening at the moment. This is only a "quick" fix.
-  if (!(typeof message.data === "string" || message.data instanceof String)) {
-    return;
-  }
+  const { id, text } = message.data;
+  if (typeof text !== "string") return;
 
   let td = {};
   try {
-    td = JSON.parse(message.data);
+    td = JSON.parse(text);
   } catch (e) {
     console.debug(`ran into error while parsing TD: ${e}`);
-    postMessage(lastSentSchemaMap);
     return;
   }
 
-  if (typeof td !== "object" || td.constructor === Array || !td) {
+  if (!td || typeof td !== "object" || Array.isArray(td)) {
     return;
   }
 
@@ -61,7 +54,6 @@ self.onmessage = async (message) => {
   let schemaMap = await fetchSchemas(newSchemas);
   updateSchemaCache(schemaMap);
 
-  lastSentSchemaMap = schemaMap;
-  postMessage(schemaMap);
+  postMessage({ id, result: schemaMap });
   console.debug("schema worker sent response...");
 };

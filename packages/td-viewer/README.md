@@ -32,30 +32,29 @@ export function ViewerPage() {
 
 Set any of the following CSS custom properties on an ancestor or on the viewer root using its optional `className` prop. Omitted tokens keep the built-in appearance. The package styles are scoped to the viewer; no Tailwind configuration or overrides of internal classes are needed.
 
-| Custom property                                              | Role                                                        |
-| ------------------------------------------------------------ | ----------------------------------------------------------- |
-| `--td-viewer-surface`                                        | Viewer canvas and expanded affordance background            |
-| `--td-viewer-surface-panel`                                  | Section panels and metadata labels                          |
-| `--td-viewer-surface-badge`                                  | Form and link badge background                              |
-| `--td-viewer-surface-tooltip`                                | Help tooltip background                                     |
-| `--td-viewer-text`                                           | Primary text and tooltip text                               |
-| `--td-viewer-text-muted`                                     | Metadata values, descriptions, and secondary text           |
-| `--td-viewer-text-on-badge`                                  | Text on neutral badges                                      |
-| `--td-viewer-text-on-accent`                                 | Sort icon and form or link address text                     |
-| `--td-viewer-border`                                         | Structural dividers, such as the nested metadata rail       |
-| `--td-viewer-icon`                                           | Help icons                                                  |
-| `--td-viewer-input-surface`                                  | Search field background                                     |
-| `--td-viewer-input-text`                                     | Search field text                                           |
-| `--td-viewer-input-border`                                   | Search field border, transparent by default                 |
-| `--td-viewer-input-placeholder`                              | Search placeholder, browser default when unset              |
-| `--td-viewer-input-icon`                                     | Search icon                                                 |
-| `--td-viewer-accent` / `--td-viewer-accent-hover`            | Sort button background and hover background                 |
-| `--td-viewer-accent-read` / `--td-viewer-accent-write`       | Read and write form accents; links also use the read accent |
-| `--td-viewer-accent-invoke` / `--td-viewer-accent-subscribe` | Action and event form accents                               |
-| `--td-viewer-accent-neutral`                                 | Undefined form accent                                       |
-| `--td-viewer-focus-ring`                                     | Keyboard focus outline, including disclosure summaries      |
+| Custom property                                              | Role                                                            |
+| ------------------------------------------------------------ | --------------------------------------------------------------- |
+| `--td-viewer-surface`                                        | Viewer canvas                                                   |
+| `--td-viewer-surface-panel`                                  | Metadata card, affordance lists, and form or link rows          |
+| `--td-viewer-surface-badge`                                  | Neutral chips: counts, types, and array values                  |
+| `--td-viewer-surface-tooltip`                                | Help tooltip background                                         |
+| `--td-viewer-text`                                           | Primary text, addresses, and tooltip text                       |
+| `--td-viewer-text-muted`                                     | Metadata keys, descriptions, and secondary text                 |
+| `--td-viewer-text-on-badge`                                  | Text on neutral chips                                           |
+| `--td-viewer-border`                                         | Card and row borders, dividers, and the nested metadata rail    |
+| `--td-viewer-icon`                                           | Help icons and disclosure chevrons                              |
+| `--td-viewer-input-surface`                                  | Search field background                                         |
+| `--td-viewer-input-text`                                     | Search field text                                               |
+| `--td-viewer-input-border`                                   | Search field border, follows `--td-viewer-border` when unset    |
+| `--td-viewer-input-placeholder`                              | Search placeholder                                              |
+| `--td-viewer-input-icon`                                     | Search icon                                                     |
+| `--td-viewer-accent`                                         | Search match highlight                                          |
+| `--td-viewer-accent-read` / `--td-viewer-accent-write`       | Read and write operation badges; links also use the read accent |
+| `--td-viewer-accent-invoke` / `--td-viewer-accent-subscribe` | Invoke and observe or subscribe operation badges                |
+| `--td-viewer-accent-neutral`                                 | Unobserve, unsubscribe, and undefined operation badges          |
+| `--td-viewer-focus-ring`                                     | Keyboard focus outline, including disclosure summaries          |
 
-Tokens accept CSS colors. Operation accents color the row tint, border, and badge label. When changing a surface, check contrast with its text, icons, and focus outline.
+Tokens accept CSS colors. Operation accents color the badge label and, at low opacity, its background. `--td-viewer-accent-hover` and `--td-viewer-text-on-accent` are no longer read by the viewer. When changing a surface, check contrast with its text, icons, and focus outline.
 
 ### Host theme integration
 
@@ -70,7 +69,6 @@ Map your app's palette to viewer tokens on a host-owned class. For example, rend
   --td-viewer-text: var(--app-text);
   --td-viewer-text-muted: var(--app-text-secondary);
   --td-viewer-text-on-badge: var(--app-text);
-  --td-viewer-text-on-accent: var(--app-on-accent);
   --td-viewer-border: var(--app-border);
   --td-viewer-icon: var(--app-text-secondary);
   --td-viewer-input-surface: var(--app-field);
@@ -79,7 +77,6 @@ Map your app's palette to viewer tokens on a host-owned class. For example, rend
   --td-viewer-input-placeholder: var(--app-text-secondary);
   --td-viewer-input-icon: var(--app-text-secondary);
   --td-viewer-accent: var(--app-accent);
-  --td-viewer-accent-hover: var(--app-accent-hover);
   --td-viewer-accent-read: var(--app-read);
   --td-viewer-accent-write: var(--app-write);
   --td-viewer-accent-invoke: var(--app-invoke);

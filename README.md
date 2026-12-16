@@ -62,6 +62,10 @@ In the development environment it is possible to use [react scan](https://react-
 
 ## Features
 
+### Opening Multiple Documents
+
+Select multiple `.json` or `.jsonld` files with **Open**, or drop them onto the viewer. Each file opens in an editor tab, and the viewer follows the selected tab. Switching tabs preserves your edits; closing a tab with unsaved changes asks for confirmation.
+
 ### Using the Catalog Contribution Feature
 
 You will need a [Thing Model Catalog](https://github.com/wot-oss/tmc) running somewhere. If you want to host it yourself, use the command-line interface to run one in the terminal using the following instructions:

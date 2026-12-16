@@ -202,7 +202,6 @@ export const changeBetweenTd = async (context, href) => {
     context.setFileHandle(fileHandle);
     context.updateOfflineTD(offlineTd);
     context.updateIsModified(false);
-    document.getElementById("linkedTd").value = href;
   }
   // If we create a TD using the New button then we don't have a file handler
   // In that case the entry in linkedTd is not a file handler but a Thing Description Json
@@ -221,7 +220,6 @@ export const changeBetweenTd = async (context, href) => {
     let offlineTd = JSON.stringify(td, null, 2);
     context.updateOfflineTD(offlineTd);
     context.updateIsModified(false);
-    document.getElementById("linkedTd").value = href;
   }
 };
 

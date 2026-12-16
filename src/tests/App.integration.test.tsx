@@ -18,6 +18,7 @@ import {
   fireEvent,
   waitFor,
 } from "@testing-library/react";
+import type { ColumnResizer } from "@column-resizer/react";
 import { useContext } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import App from "../App";
@@ -44,29 +45,78 @@ vi.mock("@node-wot/browser-bundle", () => ({
 
 vi.mock("../components/Editor/JsonEditor", () => ({
   default: () => {
-    const { offlineTD } = useContext(ediTDorContext);
+    const { offlineTD, updateOfflineTD } = useContext(ediTDorContext);
 
-    return <pre data-testid="offline-td">{offlineTD}</pre>;
+    return (
+      <>
+        <pre data-testid="offline-td">{offlineTD}</pre>
+        <textarea
+          aria-label="JSON source"
+          value={offlineTD}
+          onChange={(event) => updateOfflineTD(event.target.value)}
+        />
+      </>
+    );
   },
 }));
 
 vi.mock("../components/TDViewer/TDViewer", () => ({
-  default: () => <div>TDViewer</div>,
+  default: () => {
+    const { parsedTD } = useContext(ediTDorContext);
+    return <div>TDViewer{parsedTD.title && <h1>{parsedTD.title}</h1>}</div>;
+  },
 }));
 
 vi.mock("../share", () => ({
   decompressSharedTd: vi.fn(),
 }));
 
-vi.mock("@column-resizer/react", () => ({
-  Container: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
-  Section: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
-  Bar: () => <div data-testid="resize-bar" />,
-}));
+vi.mock("@column-resizer/react", async () => {
+  const { forwardRef, useEffect, useImperativeHandle, useRef } =
+    await import("react");
+  type SplitterProps = React.ComponentProps<
+    typeof import("@column-resizer/react").Container
+  >;
+  const Pane = forwardRef<HTMLDivElement, React.PropsWithChildren>(
+    ({ children }, ref) => <div ref={ref}>{children}</div>
+  );
+  const Container = forwardRef<HTMLDivElement, SplitterProps>(
+    ({ afterResizing, children, columnResizerRef }, ref) => {
+      const containerRef = useRef<HTMLDivElement>(null);
+      useImperativeHandle(ref, () => containerRef.current!);
+      useImperativeHandle(
+        columnResizerRef,
+        () => splitter.resizer as unknown as ColumnResizer
+      );
+      useEffect(() => {
+        const container = containerRef.current;
+        if (!afterResizing) return;
+        container?.addEventListener("column:after-resizing", afterResizing);
+        return () =>
+          container?.removeEventListener(
+            "column:after-resizing",
+            afterResizing
+          );
+      }, [afterResizing]);
+
+      return <div ref={containerRef}>{children}</div>;
+    }
+  );
+  return { Container, Section: Pane, Bar: Pane };
+});
+
+const splitter = vi.hoisted(() => {
+  const sizes = { resizeSection: vi.fn() };
+  return {
+    sizes,
+    resizer: {
+      config: { vertical: false },
+      init: vi.fn(),
+      getResizer: vi.fn(() => sizes),
+      applyResizer: vi.fn(),
+    },
+  };
+});
 
 vi.mock("../components/Dialogs/ConvertTmDialog", async () => {
   const React = await import("react");
@@ -175,6 +225,350 @@ afterEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   window.history.replaceState({}, "", "/");
+});
+
+test("swaps the mounted panes only through the divider icon", () => {
+  render(<App />);
+
+  const editor = screen.getByTestId("offline-td");
+  const viewer = screen.getByText("TDViewer");
+  const swapButton = screen.getByRole("button", {
+    name: "Swap editor and viewer",
+  });
+  const divider = swapButton.parentElement!;
+
+  expect(divider.previousElementSibling).toContainElement(viewer);
+  expect(divider.nextElementSibling).toContainElement(editor);
+  expect(localStorage.getItem("editdor.paneOrder")).toBe("viewer-first");
+  fireEvent(divider, new CustomEvent("bar:click"));
+  expect(divider.previousElementSibling).toContainElement(viewer);
+  expect(divider.nextElementSibling).toContainElement(editor);
+
+  const startResize = vi.fn();
+  divider.addEventListener("mousedown", startResize);
+  divider.addEventListener("touchstart", startResize);
+  fireEvent.mouseDown(swapButton);
+  fireEvent.touchStart(swapButton);
+  expect(startResize).not.toHaveBeenCalled();
+
+  fireEvent.click(swapButton, { detail: 1 });
+  expect(divider.previousElementSibling).toContainElement(editor);
+  expect(divider.nextElementSibling).toContainElement(viewer);
+  expect(localStorage.getItem("editdor.paneOrder")).toBe("editor-first");
+
+  fireEvent.click(swapButton, { detail: 0 });
+  expect(divider.previousElementSibling).toContainElement(viewer);
+  expect(divider.nextElementSibling).toContainElement(editor);
+});
+
+test("keeps the editor collapsed when swapping it to the left", () => {
+  render(<App />);
+
+  const swapButton = screen.getByRole("button", {
+    name: "Swap editor and viewer",
+  });
+  const divider = swapButton.parentElement!;
+  const editorPane = divider.nextElementSibling!;
+  vi.spyOn(editorPane, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, 0, 0, 600)
+  );
+
+  fireEvent.click(swapButton, { detail: 1 });
+
+  expect(divider.previousElementSibling).toBe(editorPane);
+  expect(splitter.sizes.resizeSection).toHaveBeenCalledWith(0, { toSize: 0 });
+  expect(splitter.resizer.applyResizer).toHaveBeenCalledWith(splitter.sizes);
+});
+
+test.each(["header hover", "window blur"])(
+  "ends an interrupted divider drag on %s without swapping panes",
+  (interruption) => {
+    render(<App />);
+
+    const divider = screen.getByRole("button", {
+      name: "Swap editor and viewer",
+    }).parentElement!;
+    const header = screen.getByRole("banner");
+    const release = vi.fn(() =>
+      fireEvent(divider, new CustomEvent("bar:click"))
+    );
+    document.addEventListener("mouseup", release);
+
+    try {
+      fireEvent.mouseMove(header, { buttons: 0 });
+      expect(release).not.toHaveBeenCalled();
+
+      fireEvent.mouseDown(divider, { button: 0, buttons: 1 });
+      fireEvent.mouseMove(header, { buttons: 1 });
+      expect(release).not.toHaveBeenCalled();
+
+      if (interruption === "window blur") {
+        fireEvent.blur(window);
+      } else {
+        fireEvent.mouseMove(header, { buttons: 0 });
+      }
+
+      expect(release).toHaveBeenCalledTimes(1);
+      expect(divider.previousElementSibling).toContainElement(
+        screen.getByText("TDViewer")
+      );
+      fireEvent.mouseMove(header, { buttons: 0 });
+      expect(release).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener("mouseup", release);
+    }
+  }
+);
+
+test("restores the saved pane order on mount", () => {
+  localStorage.setItem("editdor.paneOrder", "editor-first");
+  render(<App />);
+
+  const divider = screen.getByRole("button", {
+    name: "Swap editor and viewer",
+  }).parentElement;
+  expect(divider?.previousElementSibling).toContainElement(
+    screen.getByTestId("offline-td")
+  );
+});
+
+test.each([
+  {
+    axis: "width",
+    editorSize: 300,
+    paneOrder: "editor-first",
+    firstPaneSize: 360,
+  },
+  { axis: "width", editorSize: 0, paneOrder: "editor-first", firstPaneSize: 0 },
+  {
+    axis: "width",
+    editorSize: 0,
+    paneOrder: "viewer-first",
+    firstPaneSize: 1200,
+  },
+  {
+    axis: "height",
+    editorSize: 300,
+    paneOrder: "viewer-first",
+    firstPaneSize: 420,
+  },
+  {
+    axis: "height",
+    editorSize: 0,
+    paneOrder: "editor-first",
+    firstPaneSize: 0,
+  },
+])(
+  "restores the divider after remounting with $paneOrder and editor $axis $editorSize",
+  ({ axis, editorSize, paneOrder, firstPaneSize }) => {
+    const stacked = axis === "height";
+    if (stacked) {
+      localStorage.setItem("editdor.viewerWidthRatio", "0.4");
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: query === "(width < 768px)",
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+    }
+
+    const { unmount } = render(<App />);
+    const divider = screen.getByRole("button", {
+      name: "Swap editor and viewer",
+    }).parentElement!;
+    const container = divider.parentElement!;
+
+    vi.spyOn(
+      divider.previousElementSibling!,
+      "getBoundingClientRect"
+    ).mockReturnValue(new DOMRect(0, 0, 700, 700));
+    vi.spyOn(
+      divider.nextElementSibling!,
+      "getBoundingClientRect"
+    ).mockReturnValue(
+      new DOMRect(0, 0, stacked ? 700 : editorSize, editorSize)
+    );
+    fireEvent(container, new Event("column:after-resizing"));
+    if (stacked) {
+      expect(localStorage.getItem("editdor.viewerWidthRatio")).toBe("0.4");
+    }
+    unmount();
+
+    localStorage.setItem("editdor.paneOrder", paneOrder);
+    const measure = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.children.length === 3
+          ? new DOMRect(0, 0, 1208, 608)
+          : new DOMRect(0, 0, 8, 8);
+      });
+    try {
+      render(<App />);
+      expect(splitter.sizes.resizeSection).toHaveBeenCalledTimes(1);
+      expect(splitter.sizes.resizeSection.mock.calls[0][0]).toBe(0);
+      expect(splitter.sizes.resizeSection.mock.calls[0][1].toSize).toBeCloseTo(
+        firstPaneSize
+      );
+      expect(splitter.resizer.applyResizer).toHaveBeenCalledWith(
+        splitter.sizes
+      );
+    } finally {
+      measure.mockRestore();
+    }
+  }
+);
+
+test("stays idle while the fallback file picker is open or canceled", async () => {
+  render(<App />);
+  const workspace = screen.getByRole("region", { name: "Workspace" });
+  const fileInput = document.getElementById("fileInput")!;
+  fireEvent.click(screen.getByRole("button", { name: /^open$/i }));
+  expect(workspace).toHaveAttribute("aria-busy", "false");
+
+  await act(async () => {
+    fireEvent(fileInput, new Event("cancel"));
+  });
+
+  expect(workspace).toHaveAttribute("aria-busy", "false");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("loads native selections only after the picker closes and reports unreadable files", async () => {
+  let finishRead = () => {};
+  const text = new Promise<string>((resolve) => {
+    finishRead = () => resolve('{"title":"Lamp"}');
+  });
+  const handles = [
+    {
+      name: "missing.json",
+      getFile: vi.fn().mockRejectedValue(new Error("Unavailable")),
+    },
+    {
+      name: "lamp.json",
+      getFile: vi.fn().mockResolvedValue({
+        name: "lamp.json",
+        text: () => text,
+      }),
+    },
+  ];
+  let finishSelection = () => {};
+  const selection = new Promise<typeof handles>((resolve) => {
+    finishSelection = () => resolve(handles);
+  });
+  const picker = vi.fn().mockReturnValue(selection);
+  vi.stubGlobal("showOpenFilePicker", picker);
+  render(<App />);
+  const open = screen.getByRole("button", { name: /^open$/i });
+  const workspace = screen.getByRole("region", { name: "Workspace" });
+  fireEvent.click(open);
+  fireEvent.click(open);
+  expect(picker).toHaveBeenCalledTimes(1);
+  expect(workspace).toHaveAttribute("aria-busy", "false");
+  await act(async () => finishSelection());
+  expect(workspace).toHaveAttribute("aria-busy", "true");
+  await act(async () => finishRead());
+
+  expect(workspace).toHaveAttribute("aria-busy", "false");
+  expect(
+    screen.getByRole("tab", { name: "lamp.json", selected: true })
+  ).toBeInTheDocument();
+  expect(picker).toHaveBeenCalledWith(
+    expect.objectContaining({ multiple: true })
+  );
+  expect(
+    screen.queryByRole("tab", { name: "missing.json" })
+  ).not.toBeInTheDocument();
+  expect(screen.getByText("Could not read: missing.json")).toBeInTheDocument();
+});
+
+test("loads a native download only after the save picker closes", async () => {
+  let finishWrite = () => {};
+  const writing = new Promise<void>((resolve) => {
+    finishWrite = resolve;
+  });
+  const write = vi.fn().mockReturnValue(writing);
+  const fileHandle = {
+    createWritable: async () => ({ write, close: async () => {} }),
+  };
+  let finishSelection = () => {};
+  const selection = new Promise<typeof fileHandle>((resolve) => {
+    finishSelection = () => resolve(fileHandle);
+  });
+  const picker = vi.fn().mockReturnValue(selection);
+  vi.stubGlobal("showOpenFilePicker", vi.fn());
+  vi.stubGlobal("showSaveFilePicker", picker);
+  render(<App />);
+
+  const text = '{"title":"Lamp"}';
+  const workspace = screen.getByRole("region", { name: "Workspace" });
+  fireEvent.change(screen.getByRole("textbox", { name: "JSON source" }), {
+    target: { value: text },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Download" }));
+  expect(picker).toHaveBeenCalledOnce();
+  expect(workspace).toHaveAttribute("aria-busy", "false");
+  await act(async () => finishSelection());
+  expect(write).toHaveBeenCalledWith(text);
+  expect(workspace).toHaveAttribute("aria-busy", "true");
+  await act(async () => finishWrite());
+  expect(workspace).toHaveAttribute("aria-busy", "false");
+});
+
+test("opens multiple files and keeps the editor, viewer, and drafts scoped to the selected tab", async () => {
+  render(<App />);
+  const lampText = '{"title":"Lamp"}';
+  const sensorText = '{"title":"Sensor"}';
+  const upload = (...files: File[]) => {
+    fireEvent.click(screen.getByRole("button", { name: /^open$/i }));
+    fireEvent.change(document.getElementById("fileInput")!, {
+      target: { files },
+    });
+  };
+  upload(
+    new File([lampText], "lamp.json"),
+    new File([sensorText], "sensor.jsonld")
+  );
+
+  const lamp = await screen.findByRole("tab", {
+    name: "lamp.json",
+    selected: true,
+  });
+  const sensor = screen.getByRole("tab", {
+    name: "sensor.jsonld",
+    selected: false,
+  });
+  const editor = screen.getByRole("textbox", { name: "JSON source" });
+  expect(editor).toHaveValue(lampText);
+  expect(screen.getByRole("heading", { name: "Lamp" })).toBeInTheDocument();
+  expect(
+    screen.queryByRole("tab", { name: "Untitled" })
+  ).not.toBeInTheDocument();
+
+  fireEvent.keyDown(lamp, { key: "ArrowRight" });
+  expect(sensor).toHaveFocus();
+  expect(sensor).toHaveAttribute("aria-selected", "true");
+  expect(editor).toHaveValue(sensorText);
+  expect(screen.getByRole("heading", { name: "Sensor" })).toBeInTheDocument();
+
+  const invalidDraft = '{"title":"New sensor"';
+  fireEvent.change(editor, { target: { value: invalidDraft } });
+  upload(new File(['{"title":"Door"}'], "door.json"));
+  await screen.findByRole("heading", { name: "Door" });
+  fireEvent.click(lamp);
+  expect(editor).toHaveValue(lampText);
+  fireEvent.click(sensor);
+  expect(editor).toHaveValue(invalidDraft);
+  expect(screen.getByRole("heading", { name: "Sensor" })).toBeInTheDocument();
+  expect(sensor).toHaveAccessibleName("sensor.jsonld, unsaved changes");
+
+  vi.mocked(window.confirm).mockReturnValueOnce(false);
+  fireEvent.keyDown(sensor, { key: "Delete" });
+  expect(sensor).toBeInTheDocument();
+  fireEvent.keyDown(sensor, { key: "Delete" });
+  expect(sensor).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("tab", { name: "door.json", selected: true })
+  ).toHaveFocus();
+  expect(screen.getByRole("heading", { name: "Door" })).toBeInTheDocument();
 });
 
 describe("App component URL bootstrapping logic", () => {

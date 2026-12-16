@@ -95,7 +95,11 @@ const updateOfflineTDReducer = (
 
   let parsedTD: ThingDescription;
   try {
-    parsedTD = JSON.parse(offlineTD);
+    const parsed = JSON.parse(offlineTD);
+    parsedTD =
+      parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed
+        : {};
   } catch (e) {
     // console.error((e as Error).message);
     return {
@@ -112,18 +116,6 @@ const updateOfflineTDReducer = (
     // If the user writes a Thing description without the wizard, we save it in linkedTd
     const href = parsedTD?.title ?? "ediTDor Thing";
     linkedTd = { [href]: parsedTD };
-  } else if (linkedTd && typeof state.fileHandle !== "object") {
-    if (document.getElementById("linkedTd")) {
-      const linkedTdElement = document.getElementById(
-        "linkedTd"
-      ) as HTMLInputElement | null;
-      const href = linkedTdElement?.value || "";
-      if (href === "") {
-        linkedTd[parsedTD?.title || "ediTDor Thing"] = parsedTD;
-      } else {
-        linkedTd[href] = parsedTD;
-      }
-    }
   }
 
   return {
@@ -218,26 +210,9 @@ const removeLinkReducer = (index: number, state: EditorState): EditorState => {
     alert("Sorry we were unable to delete the Link.");
   }
 
-  let linkedTd = state.linkedTd;
-  if (linkedTd && typeof state.fileHandle !== "object") {
-    // TODO: get rid of document.getElement check here
-    if (document.getElementById("linkedTd")) {
-      const linkedTdElement = document.getElementById(
-        "linkedTd"
-      ) as HTMLInputElement | null;
-      let href = linkedTdElement ? linkedTdElement.value : "";
-      if (href === "") {
-        linkedTd[td["title"] || "ediTDor Thing"] = td;
-      } else {
-        linkedTd[href] = td;
-      }
-    }
-  }
-
   return {
     ...state,
     offlineTD: JSON.stringify(td, null, 2),
-    linkedTd: linkedTd,
     parsedTD: td,
   };
 };
@@ -341,7 +316,7 @@ const updateIsModified = (
 };
 
 const updateFileHandleReducer = (
-  fileHandle: string | null,
+  fileHandle: EditorState["fileHandle"],
   state: EditorState
 ): EditorState => {
   return { ...state, fileHandle: fileHandle };

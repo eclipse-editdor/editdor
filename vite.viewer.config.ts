@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "tailwindcss";
+import viewerPreset from "./tailwind.viewer.preset.cjs";
 
 const token = (name: string, fallback: string) =>
   `var(--td-viewer-${name}, ${fallback})`;
@@ -35,8 +36,9 @@ export default defineConfig({
     postcss: {
       plugins: [
         tailwindcss({
+          presets: [viewerPreset],
           content: [
-            "./src/components/TDViewer/**/*.tsx",
+            "./src/components/TDViewer/**/*.{ts,tsx}",
             "./src/components/base/{Icon,InfoIconWrapper}.tsx",
           ],
           important: ".editdor-td-viewer",
