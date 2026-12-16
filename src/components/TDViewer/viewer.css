@@ -2,6 +2,11 @@
 
 @tailwind utilities;
 
+:where(.editdor-td-viewer) {
+  border-radius: inherit;
+  overflow: clip;
+}
+
 .editdor-td-viewer {
   height: 100%;
   font-family: system-ui, sans-serif;
